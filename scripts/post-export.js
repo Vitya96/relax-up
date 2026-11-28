@@ -15,18 +15,13 @@ if (!fs.existsSync(distDir)) {
 fs.writeFileSync(noJekyllPath, '');
 console.log('Created dist/.nojekyll');
 
-// 2. Fix dist/index.html paths
+// 2. Fix dist/index.html paths & PWA viewport
 if (fs.existsSync(indexPath)) {
   let html = fs.readFileSync(indexPath, 'utf8');
 
-  // Replace absolute root paths with /relax-up/ or relative
-  // First, normalize any double //relax-up
+  // Replace absolute root paths with /relax-up/
   html = html.replace(/\/relax-up\/relax-up\//g, '/relax-up/');
-
-  // Replace src="/ with src="/relax-up/
   html = html.replace(/src="\/(?!relax-up\/)/g, 'src="/relax-up/');
-
-  // Replace href="/ with href="/relax-up/ (excluding http/https/mailto)
   html = html.replace(/href="\/(?!relax-up\/)/g, 'href="/relax-up/');
 
   // Add <base href="/relax-up/"> if not present in <head>
@@ -34,8 +29,47 @@ if (fs.existsSync(indexPath)) {
     html = html.replace('<head>', '<head>\n    <base href="/relax-up/">');
   }
 
+  // Inject PWA & iOS Safari full-height viewport fit & overscroll prevention
+  const viewportStyles = `
+    html, body {
+      height: 100%;
+      height: 100dvh;
+      margin: 0;
+      padding: 0;
+      background-color: #0B110D;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #root {
+      display: flex;
+      height: 100%;
+      height: 100dvh;
+      flex: 1;
+    }
+  `;
+
+  if (html.includes('<style id="expo-reset">')) {
+    html = html.replace(
+      /<style id="expo-reset">[\s\S]*?<\/style>/,
+      `<style id="expo-reset">${viewportStyles}</style>`
+    );
+  }
+
+  // Ensure Apple PWA meta tags
+  if (!html.includes('apple-mobile-web-app-capable')) {
+    const metaTags = `
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="RelaxUp" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    `;
+    html = html.replace('</head>', `${metaTags}\n</head>`);
+  }
+
   fs.writeFileSync(indexPath, html, 'utf8');
-  console.log('Patched dist/index.html with /relax-up/ paths and <base href="/relax-up/">');
+  console.log('Patched dist/index.html with /relax-up/ paths, viewport 100dvh & <base href="/relax-up/">');
 
   // 3. Create 404.html for GitHub Pages SPA routing fallback
   fs.writeFileSync(notFoundPath, html, 'utf8');

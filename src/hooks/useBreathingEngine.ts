@@ -31,11 +31,13 @@ export function useBreathingEngine({
   const [totalElapsedSeconds, setTotalElapsedSeconds] = useState<number>(0);
   const [targetDuration, setTargetDuration] = useState<SessionDuration>(300); // 5 min default
   const [isSessionComplete, setIsSessionComplete] = useState<boolean>(false);
+  const [isTransitioning, setIsTransitioning] = useState<boolean>(false);
 
   // Reanimated Shared Values for 60fps UI Thread Animation
   const breathScale = useSharedValue(1.0);
   const phaseProgress = useSharedValue(0.0);
   const glowOpacity = useSharedValue(0.35);
+  const textOpacity = useSharedValue(1.0);
 
   const activePhases = pattern.phases;
   const currentPhaseConfig: PhaseConfig =
@@ -43,79 +45,122 @@ export function useBreathingEngine({
 
   const phaseTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const sessionTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const transitionTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Start animation for a specific phase
+  // Soft text crossfade animation (~250ms)
+  const triggerTextCrossfade = useCallback(() => {
+    textOpacity.value = withSequence(
+      withTiming(0.15, { duration: 110, easing: Easing.out(Easing.quad) }),
+      withTiming(1.0, { duration: 160, easing: Easing.in(Easing.quad) })
+    );
+  }, [textOpacity]);
+
+  // Start continuous, physics-based animation for a phase
   const triggerPhaseAnimation = useCallback(
     (phaseConfig: PhaseConfig) => {
       const durationMs = phaseConfig.duration * 1000;
+      cancelAnimation(breathScale);
+      cancelAnimation(phaseProgress);
+      cancelAnimation(glowOpacity);
 
-      // Animate circular progress ring from 0 to 1 over phase duration
-      phaseProgress.value = 0;
-      phaseProgress.value = withTiming(1, {
-        duration: durationMs,
-        easing: Easing.linear,
-      });
+      triggerTextCrossfade();
 
       if (phaseConfig.phase === 'inhale') {
-        // Expand smoothly
-        breathScale.value = withTiming(1.5, {
+        // Inhale: Smoothly expand from 1.0 to 1.6 using bezier curve
+        phaseProgress.value = 0.0;
+        phaseProgress.value = withTiming(1.0, {
           duration: durationMs,
-          easing: Easing.inOut(Easing.quad),
+          easing: Easing.bezier(0.4, 0.0, 0.2, 1),
         });
+
+        breathScale.value = withTiming(1.6, {
+          duration: durationMs,
+          easing: Easing.bezier(0.4, 0.0, 0.2, 1),
+        });
+
         glowOpacity.value = withTiming(0.85, {
           duration: durationMs,
-          easing: Easing.inOut(Easing.quad),
+          easing: Easing.bezier(0.4, 0.0, 0.2, 1),
         });
       } else if (phaseConfig.phase === 'holdIn') {
-        // Gentle micro-pulse while holding full lungs
+        // Hold full lungs: Suspend at 1.6 with gentle hypnotic micro-pulse (1.58 - 1.62)
+        phaseProgress.value = 0.0;
+        phaseProgress.value = withTiming(1.0, {
+          duration: durationMs,
+          easing: Easing.linear,
+        });
+
+        breathScale.value = 1.6;
         breathScale.value = withRepeat(
           withSequence(
-            withTiming(1.54, { duration: durationMs / 2, easing: Easing.inOut(Easing.sin) }),
-            withTiming(1.48, { duration: durationMs / 2, easing: Easing.inOut(Easing.sin) })
+            withTiming(1.62, { duration: 1000, easing: Easing.inOut(Easing.sin) }),
+            withTiming(1.58, { duration: 1000, easing: Easing.inOut(Easing.sin) })
           ),
-          1,
+          -1,
           true
         );
-        glowOpacity.value = withTiming(0.7, { duration: durationMs });
+
+        glowOpacity.value = 0.75;
       } else if (phaseConfig.phase === 'exhale') {
-        // Contract smoothly back to resting size
+        // Exhale: Smoothly shrink from 1.6 back to 1.0 at decelerating pace
+        phaseProgress.value = 1.0;
+        phaseProgress.value = withTiming(0.0, {
+          duration: durationMs,
+          easing: Easing.bezier(0.4, 0.0, 0.2, 1),
+        });
+
         breathScale.value = withTiming(1.0, {
           duration: durationMs,
-          easing: Easing.inOut(Easing.quad),
+          easing: Easing.bezier(0.4, 0.0, 0.2, 1),
         });
+
         glowOpacity.value = withTiming(0.35, {
           duration: durationMs,
-          easing: Easing.inOut(Easing.quad),
+          easing: Easing.bezier(0.4, 0.0, 0.2, 1),
         });
       } else if (phaseConfig.phase === 'holdOut') {
-        // Micro-pulse while empty
+        // Hold empty: Rest at 1.0 with subtle gentle micro-pulse (0.98 - 1.02)
+        phaseProgress.value = 0.0;
+        phaseProgress.value = withTiming(1.0, {
+          duration: durationMs,
+          easing: Easing.linear,
+        });
+
+        breathScale.value = 1.0;
         breathScale.value = withRepeat(
           withSequence(
-            withTiming(0.96, { duration: durationMs / 2, easing: Easing.inOut(Easing.sin) }),
-            withTiming(1.0, { duration: durationMs / 2, easing: Easing.inOut(Easing.sin) })
+            withTiming(1.02, { duration: 1000, easing: Easing.inOut(Easing.sin) }),
+            withTiming(0.98, { duration: 1000, easing: Easing.inOut(Easing.sin) })
           ),
-          1,
+          -1,
           true
         );
-        glowOpacity.value = withTiming(0.25, { duration: durationMs });
+
+        glowOpacity.value = 0.3;
       }
     },
-    [breathScale, glowOpacity, phaseProgress]
+    [breathScale, glowOpacity, phaseProgress, triggerTextCrossfade]
   );
 
-  // Transition to next phase
+  // Transition to next phase with organic micro-pause (~180ms)
   const advanceToNextPhase = useCallback(() => {
-    setCurrentPhaseIndex((prevIndex) => {
-      const nextIndex = (prevIndex + 1) % activePhases.length;
-      if (nextIndex === 0) {
-        setCycleCount((c) => c + 1);
-      }
-      const nextPhase = activePhases[nextIndex];
-      setPhaseSecondsLeft(nextPhase.duration);
-      triggerPhaseAnimation(nextPhase);
-      onPhaseChange?.(nextPhase.phase, nextPhase.duration);
-      return nextIndex;
-    });
+    setIsTransitioning(true);
+
+    // Subtle 180ms micro-pause to prevent jitter and allow graceful crossfade
+    transitionTimeoutRef.current = setTimeout(() => {
+      setIsTransitioning(false);
+      setCurrentPhaseIndex((prevIndex) => {
+        const nextIndex = (prevIndex + 1) % activePhases.length;
+        if (nextIndex === 0) {
+          setCycleCount((c) => c + 1);
+        }
+        const nextPhase = activePhases[nextIndex];
+        setPhaseSecondsLeft(nextPhase.duration);
+        triggerPhaseAnimation(nextPhase);
+        onPhaseChange?.(nextPhase.phase, nextPhase.duration);
+        return nextIndex;
+      });
+    }, 180);
   }, [activePhases, onPhaseChange, triggerPhaseAnimation]);
 
   // Main countdown ticker
@@ -123,21 +168,22 @@ export function useBreathingEngine({
     if (!isActive) {
       if (phaseTimerRef.current) clearInterval(phaseTimerRef.current);
       if (sessionTimerRef.current) clearInterval(sessionTimerRef.current);
+      if (transitionTimeoutRef.current) clearTimeout(transitionTimeoutRef.current);
       return;
     }
 
-    // 1-second interval for countdown & phase shifts
     phaseTimerRef.current = setInterval(() => {
       setPhaseSecondsLeft((prev) => {
         if (prev <= 1) {
           advanceToNextPhase();
           return 0;
         }
+        // Soft crossfade on each second tick
+        triggerTextCrossfade();
         return prev - 1;
       });
     }, 1000);
 
-    // Session total timer
     sessionTimerRef.current = setInterval(() => {
       setTotalElapsedSeconds((prev) => {
         const next = prev + 1;
@@ -153,8 +199,9 @@ export function useBreathingEngine({
     return () => {
       if (phaseTimerRef.current) clearInterval(phaseTimerRef.current);
       if (sessionTimerRef.current) clearInterval(sessionTimerRef.current);
+      if (transitionTimeoutRef.current) clearTimeout(transitionTimeoutRef.current);
     };
-  }, [isActive, targetDuration, advanceToNextPhase, onSessionComplete]);
+  }, [isActive, targetDuration, advanceToNextPhase, onSessionComplete, triggerTextCrossfade]);
 
   // Start or resume session
   const startSession = useCallback(() => {
@@ -194,14 +241,16 @@ export function useBreathingEngine({
     setCycleCount(0);
     setTotalElapsedSeconds(0);
     setIsSessionComplete(false);
+    setIsTransitioning(false);
 
     const firstPhase = pattern.phases[0];
     setPhaseSecondsLeft(firstPhase.duration);
 
     breathScale.value = withTiming(1.0, { duration: 400 });
-    phaseProgress.value = withTiming(0, { duration: 300 });
+    phaseProgress.value = withTiming(0.0, { duration: 300 });
     glowOpacity.value = withTiming(0.35, { duration: 400 });
-  }, [breathScale, glowOpacity, pattern.phases, phaseProgress]);
+    textOpacity.value = withTiming(1.0, { duration: 300 });
+  }, [breathScale, glowOpacity, pattern.phases, phaseProgress, textOpacity]);
 
   // Switch breathing pattern
   const selectPattern = useCallback(
@@ -217,12 +266,14 @@ export function useBreathingEngine({
       setCycleCount(0);
       setTotalElapsedSeconds(0);
       setIsSessionComplete(false);
+      setIsTransitioning(false);
 
       breathScale.value = withTiming(1.0, { duration: 400 });
-      phaseProgress.value = 0;
+      phaseProgress.value = 0.0;
       glowOpacity.value = withTiming(0.35, { duration: 400 });
+      textOpacity.value = withTiming(1.0, { duration: 300 });
     },
-    [breathScale, glowOpacity, phaseProgress]
+    [breathScale, glowOpacity, phaseProgress, textOpacity]
   );
 
   return {
@@ -235,9 +286,11 @@ export function useBreathingEngine({
     totalElapsedSeconds,
     targetDuration,
     isSessionComplete,
+    isTransitioning,
     breathScale,
     phaseProgress,
     glowOpacity,
+    textOpacity,
     startSession,
     pauseSession,
     togglePlayPause,

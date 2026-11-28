@@ -17,11 +17,12 @@ class NatureAudioEngine {
         if (AudioCtx) {
           this.ctx = new AudioCtx();
           this.masterGain = this.ctx.createGain();
-          this.masterGain.gain.setValueAtTime(1.0, this.ctx.currentTime);
+          // Calibrated baseline master level (-25% volume reduction for gentle comfort)
+          this.masterGain.gain.setValueAtTime(0.75, this.ctx.currentTime);
           this.masterGain.connect(this.ctx.destination);
 
           this.ambientGain = this.ctx.createGain();
-          this.ambientGain.gain.setValueAtTime(0.3, this.ctx.currentTime);
+          this.ambientGain.gain.setValueAtTime(0.22, this.ctx.currentTime);
           this.ambientGain.connect(this.masterGain);
         }
       } catch {
@@ -46,7 +47,7 @@ class NatureAudioEngine {
     }
   }
 
-  // Generate gentle 1/f pink noise buffer for warm nature rain/wind
+  // Generate gentle 1/f pink noise buffer for warm nature rain/wind (calibrated -25% softer)
   private createWarmPinkNoiseBuffer(ctx: any, seconds: number = 5): any {
     const bufferSize = ctx.sampleRate * seconds;
     const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
@@ -61,14 +62,15 @@ class NatureAudioEngine {
       b3 = 0.86650 * b3 + white * 0.3104856;
       b4 = 0.55000 * b4 + white * 0.5329522;
       b5 = -0.7616 * b5 - white * 0.0168980;
-      data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.08;
+      // Calibrated -25% level: 0.06 instead of 0.08
+      data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.06;
       b6 = white * 0.115926;
     }
     return buffer;
   }
 
-  // Start soothing procedural ambient nature soundscape (zero MP3 files needed)
-  public startAmbient(volume: number = 0.3): void {
+  // Start soothing procedural ambient nature soundscape (-25% calibrated volume)
+  public startAmbient(volume: number = 0.26): void {
     const ctx = this.getAudioContext();
     if (!ctx) return;
     this.unlockAudio();
@@ -89,7 +91,8 @@ class NatureAudioEngine {
         osc.type = 'sine';
         osc.frequency.setValueAtTime(freq, ctx.currentTime);
 
-        const weight = idx === 0 ? 0.07 : 0.04 / (idx + 1);
+        // Calibrated -25% softer weights
+        const weight = idx === 0 ? 0.05 : 0.03 / (idx + 1);
         oscGain.gain.setValueAtTime(weight, ctx.currentTime);
 
         osc.connect(oscGain);
@@ -106,14 +109,14 @@ class NatureAudioEngine {
 
       const filter = ctx.createBiquadFilter();
       filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(650, ctx.currentTime);
+      filter.frequency.setValueAtTime(600, ctx.currentTime);
 
       noiseSource.connect(filter);
       filter.connect(this.ambientGain);
       noiseSource.start();
       this.ambientNoiseSource = noiseSource;
 
-      this.ambientGain.gain.setValueAtTime(Math.max(0, Math.min(1, volume)), ctx.currentTime);
+      this.ambientGain.gain.setValueAtTime(Math.max(0, Math.min(1, volume * 0.75)), ctx.currentTime);
       this.isAmbientPlaying = true;
     } catch {
       // Safe fallback
@@ -124,7 +127,7 @@ class NatureAudioEngine {
     const ctx = this.getAudioContext();
     if (!ctx || !this.ambientGain) return;
     try {
-      this.ambientGain.gain.setValueAtTime(Math.max(0, Math.min(1, volume)), ctx.currentTime);
+      this.ambientGain.gain.setValueAtTime(Math.max(0, Math.min(1, volume * 0.75)), ctx.currentTime);
     } catch {}
   }
 
@@ -153,7 +156,7 @@ class NatureAudioEngine {
     const ctx = this.getAudioContext();
     if (!ctx || !this.masterGain) return;
     try {
-      const target = Math.max(0, Math.min(1, vol));
+      const target = Math.max(0, Math.min(1, vol * 0.75));
       if (fadeSeconds > 0) {
         this.masterGain.gain.cancelScheduledValues(ctx.currentTime);
         this.masterGain.gain.setValueAtTime(this.masterGain.gain.value, ctx.currentTime);
@@ -164,7 +167,7 @@ class NatureAudioEngine {
     } catch {}
   }
 
-  // Soft Tibetan singing bowl chime on breath phase change (432Hz Solfeggio)
+  // Soft Tibetan singing bowl chime on breath phase change (calibrated -25% lower gain)
   public playPhaseChime(): void {
     const ctx = this.getAudioContext();
     if (!ctx) return;
@@ -181,7 +184,8 @@ class NatureAudioEngine {
         osc.type = 'sine';
         osc.frequency.setValueAtTime(f, ctx.currentTime);
 
-        const initialVol = i === 0 ? 0.16 : 0.06;
+        // Calibrated 25% lower than previous 0.16 and 0.06
+        const initialVol = i === 0 ? 0.12 : 0.045;
         gain.gain.setValueAtTime(initialVol, ctx.currentTime);
         gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 1.8);
 

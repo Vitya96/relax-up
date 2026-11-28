@@ -5,7 +5,8 @@ import { safeHaptic } from '../utils/haptics';
 export function useSoundEngine() {
   const [ambientEnabled, setAmbientEnabled] = useState(true);
   const [chimeEnabled, setChimeEnabled] = useState(true);
-  const [ambientVolume, setAmbientVolume] = useState(0.35);
+  // Calibrated baseline volume (-25% lower: 0.26 instead of 0.35)
+  const [ambientVolume, setAmbientVolume] = useState(0.26);
 
   const ambientEnabledRef = useRef(ambientEnabled);
   ambientEnabledRef.current = ambientEnabled;

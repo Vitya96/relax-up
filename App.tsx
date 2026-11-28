@@ -5,7 +5,6 @@ import {
   Text,
   Platform,
   TouchableWithoutFeedback,
-  TouchableOpacity,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -56,6 +55,7 @@ export default function App() {
     breathScale,
     phaseProgress,
     glowOpacity,
+    textOpacity,
     togglePlayPause,
     resetSession,
     selectPattern,
@@ -144,6 +144,7 @@ export default function App() {
               breathScale={breathScale}
               phaseProgress={phaseProgress}
               glowOpacity={glowOpacity}
+              textOpacity={textOpacity}
               ambientEnabled={ambientEnabled}
               onToggleAmbient={toggleAmbient}
             />
@@ -162,29 +163,29 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     justifyContent: 'space-between',
-    paddingBottom: Platform.OS === 'ios' ? 6 : 14,
+    paddingBottom: Platform.OS === 'ios' ? 4 : 8,
   },
   topHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 20,
-    paddingTop: 8,
-    paddingBottom: 4,
+    paddingTop: 4,
+    paddingBottom: 2,
     zIndex: 10,
   },
   brandTitle: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '800',
     color: NATURE_THEME.colors.textPrimary,
     letterSpacing: 3,
   },
   brandSubtitle: {
-    fontSize: 9.5,
+    fontSize: 9,
     fontWeight: '600',
     color: NATURE_THEME.colors.textSecondary,
     letterSpacing: 1.8,
-    marginTop: 2,
+    marginTop: 1,
   },
   topBadge: {
     flexDirection: 'row',
@@ -198,7 +199,7 @@ const styles = StyleSheet.create({
     borderColor: NATURE_THEME.colors.cardBorder,
   },
   topBadgeText: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '600',
     color: NATURE_THEME.colors.textSecondary,
     letterSpacing: 0.2,

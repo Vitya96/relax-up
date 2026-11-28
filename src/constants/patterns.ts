@@ -155,6 +155,24 @@ export const BREATHING_PATTERNS: BreathingPattern[] = [
       badgeText: '#652B19',
     },
   },
+  {
+    id: 'wim-hof',
+    name: 'Метод Віма Хофа',
+    tagline: 'Енергія та імунітет',
+    ratio: '30 / ∞ / 15',
+    badge: '3 раунди',
+    description:
+      '30 глибоких вдихів → затримка на видиху → відновлювальний вдих на 15 секунд. Активує нервову систему, підвищує рівень енергії та імунітет.',
+    phases: [], // Handled by useWimHofEngine state machine
+    theme: {
+      id: 'ice-fire',
+      name: 'Холод та вогонь',
+      accent: '#2B6CB0', // Electric ice blue
+      accentGlow: 'rgba(144, 205, 244, 0.8)',
+      badgeBg: 'rgba(190, 227, 248, 0.45)',
+      badgeText: '#1A365D',
+    },
+  },
 ];
 
 export const DEFAULT_PATTERN = BREATHING_PATTERNS[0];

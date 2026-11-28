@@ -18,6 +18,7 @@ import { useBreathingEngine } from './src/hooks/useBreathingEngine';
 import { useSoundEngine } from './src/hooks/useSoundEngine';
 import { AbstractCanvas } from './src/components/AbstractCanvas';
 import { BreathingStage } from './src/components/BreathingStage';
+import { WimHofStage } from './src/components/WimHofStage';
 import { natureAudioEngine } from './src/utils/webAudioEngine';
 import { safeHaptic } from './src/utils/haptics';
 
@@ -143,22 +144,31 @@ export default function App() {
             </View>
 
             {/* Interactive Breathing Stage */}
-            <BreathingStage
-              pattern={pattern}
-              onSelectPattern={handleSelectTechnique}
-              isActive={isActive}
-              onTogglePlayPause={togglePlayPause}
-              onReset={resetSession}
-              currentPhaseConfig={currentPhaseConfig}
-              phaseSecondsLeft={phaseSecondsLeft}
-              cycleCount={cycleCount}
-              breathScale={breathScale}
-              phaseProgress={phaseProgress}
-              glowOpacity={glowOpacity}
-              textOpacity={textOpacity}
-              ambientEnabled={ambientEnabled}
-              onToggleAmbient={toggleAmbient}
-            />
+            {pattern.id === 'wim-hof' ? (
+              <WimHofStage
+                currentPattern={pattern}
+                onSelectPattern={handleSelectTechnique}
+                ambientEnabled={ambientEnabled}
+                onToggleAmbient={toggleAmbient}
+              />
+            ) : (
+              <BreathingStage
+                pattern={pattern}
+                onSelectPattern={handleSelectTechnique}
+                isActive={isActive}
+                onTogglePlayPause={togglePlayPause}
+                onReset={resetSession}
+                currentPhaseConfig={currentPhaseConfig}
+                phaseSecondsLeft={phaseSecondsLeft}
+                cycleCount={cycleCount}
+                breathScale={breathScale}
+                phaseProgress={phaseProgress}
+                glowOpacity={glowOpacity}
+                textOpacity={textOpacity}
+                ambientEnabled={ambientEnabled}
+                onToggleAmbient={toggleAmbient}
+              />
+            )}
           </SafeAreaView>
         </View>
       </TouchableWithoutFeedback>

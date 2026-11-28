@@ -197,6 +197,80 @@ class NatureAudioEngine {
       });
     } catch {}
   }
+
+  // Wim Hof breath whoosh sound (gentle filtered white/pink sweep)
+  public playBreathWhoosh(type: 'inhale' | 'exhale'): void {
+    const ctx = this.getAudioContext();
+    if (!ctx) return;
+    this.unlockAudio();
+
+    try {
+      const buffer = this.createWarmPinkNoiseBuffer(ctx, 1.2);
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+
+      const gain = ctx.createGain();
+      const dur = type === 'inhale' ? 1.6 : 1.2;
+
+      if (type === 'inhale') {
+        filter.frequency.setValueAtTime(250, ctx.currentTime);
+        filter.frequency.exponentialRampToValueAtTime(750, ctx.currentTime + dur);
+        gain.gain.setValueAtTime(0.01, ctx.currentTime);
+        gain.gain.linearRampToValueAtTime(0.08, ctx.currentTime + dur * 0.7);
+        gain.gain.linearRampToValueAtTime(0.001, ctx.currentTime + dur);
+      } else {
+        filter.frequency.setValueAtTime(650, ctx.currentTime);
+        filter.frequency.exponentialRampToValueAtTime(220, ctx.currentTime + dur);
+        gain.gain.setValueAtTime(0.07, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+      }
+
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.masterGain || ctx.destination);
+
+      source.start();
+      source.stop(ctx.currentTime + dur);
+    } catch {}
+  }
+
+  // Wim Hof distinct double chime on breath #30
+  public playDoubleChime(): void {
+    this.playPhaseChime();
+    setTimeout(() => {
+      this.playPhaseChime();
+    }, 280);
+  }
+
+  // Resonant Singing Bowl completion tone (end of 15s recovery breath)
+  public playSingingBowl(): void {
+    const ctx = this.getAudioContext();
+    if (!ctx) return;
+    this.unlockAudio();
+
+    try {
+      const frequencies = [216, 432, 648];
+      frequencies.forEach((f, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f, ctx.currentTime);
+
+        const initGain = i === 0 ? 0.15 : 0.06;
+        gain.gain.setValueAtTime(initGain, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 3.2);
+
+        osc.connect(gain);
+        gain.connect(this.masterGain || ctx.destination);
+
+        osc.start();
+        osc.stop(ctx.currentTime + 3.2);
+      });
+    } catch {}
+  }
 }
 
 export const natureAudioEngine = new NatureAudioEngine();

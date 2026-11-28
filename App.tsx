@@ -20,6 +20,7 @@ import { AbstractCanvas } from './src/components/AbstractCanvas';
 import { BreathingStage } from './src/components/BreathingStage';
 import { WimHofStage } from './src/components/WimHofStage';
 import { natureAudioEngine } from './src/utils/webAudioEngine';
+import { wimHofAudioEngine } from './src/utils/wimHofAudio';
 import { safeHaptic } from './src/utils/haptics';
 
 export default function App() {
@@ -84,6 +85,7 @@ export default function App() {
   // Unlock audio on any first user touch (iOS Safari autoplay requirement)
   const handleTouchUnlock = useCallback(() => {
     natureAudioEngine.unlockAudio();
+    wimHofAudioEngine.unlockAudio();
   }, []);
 
   // Configure iOS Safari PWA standalone fullscreen tags on Web

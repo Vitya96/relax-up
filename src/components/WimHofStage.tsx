@@ -6,6 +6,7 @@ import {
   Dimensions,
   TouchableOpacity,
   ScrollView,
+  Platform,
 } from 'react-native';
 import Animated, {
   useAnimatedStyle,
@@ -23,11 +24,17 @@ import { BreathingPattern } from '../types/breathing';
 import { BREATHING_PATTERNS } from '../constants/patterns';
 import { NATURE_THEME } from '../constants/theme';
 import { safeHaptic } from '../utils/haptics';
-import { useWimHofEngine, TOTAL_BREATHS_PER_ROUND } from '../hooks/useWimHofEngine';
+import {
+  useWimHofEngine,
+  TOTAL_BREATHS_PER_ROUND,
+  RETENTION_TARGET_OPTIONS,
+} from '../hooks/useWimHofEngine';
+import { RetentionTarget } from '../types/wimHof';
 
 const { width, height } = Dimensions.get('window');
-const ORB_SIZE = Math.min(width * 0.60, height * 0.30, 250);
-const STROKE_WIDTH = 4;
+// Responsive orb sizing tuned for mobile screens to avoid scrolling
+const ORB_SIZE = Math.min(width * 0.58, height * 0.28, 230);
+const STROKE_WIDTH = 5;
 const RADIUS = (ORB_SIZE - STROKE_WIDTH) / 2;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
@@ -58,32 +65,46 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
     phase,
     breathCount,
     breathSubPhase,
-    retentionSeconds,
+    activeTarget,
+    selectedTarget,
+    retentionSecondsLeft,
+    retentionElapsedSeconds,
     recoverySecondsLeft,
     roundHistory,
     restSecondsLeft,
     breathScale,
     phaseProgress,
     glowOpacity,
+    starlightRotation,
     setTotalRounds,
+    handleSelectRetentionTarget,
     stopRetention,
     advanceToNextRound,
     togglePlayPause,
     resetSession,
   } = useWimHofEngine();
 
+  // Ice & Celestial aesthetic palette
   const accent = '#2B6CB0'; // Electric ice blue
   const accentGlow = 'rgba(144, 205, 244, 0.75)';
+  const warmSunlight = '#E0B075';
+  const warmGlow = 'rgba(224, 176, 117, 0.85)';
 
   // Expanding halo aura
   const auraStyle = useAnimatedStyle(() => ({
     transform: [{ scale: breathScale.value * 1.15 }],
-    opacity: glowOpacity.value * 0.8,
+    opacity: glowOpacity.value * 0.75,
   }));
 
   // Pulsing central orb
   const orbStyle = useAnimatedStyle(() => ({
     transform: [{ scale: breathScale.value }],
+  }));
+
+  // Celestial starlight rotation during retention
+  const starlightStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${starlightRotation.value}deg` }],
+    opacity: phase === 'retention' ? 0.9 : 0,
   }));
 
   // SVG circular progress stroke
@@ -147,22 +168,14 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
                   style={[
                     styles.pillText,
                     {
-                      color: isSelected ? NATURE_THEME.colors.textPrimary : NATURE_THEME.colors.textSecondary,
+                      color: isSelected
+                        ? NATURE_THEME.colors.textPrimary
+                        : NATURE_THEME.colors.textSecondary,
                     },
                     isSelected && styles.pillTextActive,
                   ]}
                 >
                   {p.name}
-                </Text>
-                <Text
-                  style={[
-                    styles.pillRatio,
-                    {
-                      color: isSelected ? p.theme.accent : NATURE_THEME.colors.textMuted,
-                    },
-                  ]}
-                >
-                  {p.ratio}
                 </Text>
               </TouchableOpacity>
             );
@@ -170,222 +183,361 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
         </ScrollView>
       </View>
 
-      {/* 2. Round Indicator & Phase Title Header */}
+      {/* 2. Round Header & Phase Tagline */}
       <View style={styles.roundHeaderRow}>
         <TouchableOpacity
           activeOpacity={0.7}
           onPress={cycleTotalRounds}
           style={styles.roundChip}
         >
-          <Ionicons name="repeat" size={13} color={accent} />
+          <Ionicons name="layers-outline" size={13} color={accent} />
           <Text style={styles.roundChipText}>
-            Раунд {currentRound} з {totalRounds}
+            Раунд {currentRound} із {totalRounds}
           </Text>
+          {phase === 'idle' && (
+            <Ionicons name="chevron-forward" size={11} color={NATURE_THEME.colors.textMuted} />
+          )}
         </TouchableOpacity>
 
-        <Text style={[styles.phaseStatusText, { color: accent }]}>
-          {phase === 'idle' && 'Готові до старту'}
-          {phase === 'hyperventilation' && `Вдих ${breathCount} із ${TOTAL_BREATHS_PER_ROUND}`}
-          {phase === 'retention' && 'Затримка дихання на видиху'}
-          {phase === 'recovery' && 'Відновлювальний вдих (15с)'}
-          {phase === 'roundSummary' && 'Раунд завершено!'}
-          {phase === 'sessionComplete' && 'Всі раунди завершено!'}
-        </Text>
+        {/* Phase Badge */}
+        <View style={styles.phaseBadge}>
+          <Text style={[styles.phaseStatusText, { color: accent }]}>
+            {phase === 'idle' && 'Готовий до старту'}
+            {phase === 'hyperventilation' && `Вдих / Видих (${breathCount}/30)`}
+            {phase === 'retention' && (activeTarget > 0 ? `Затримка ${formatTime(activeTarget)}` : 'Вільна затримка')}
+            {phase === 'recovery' && 'Відновлення (15с)'}
+            {phase === 'roundSummary' && `Перепочинок ${restSecondsLeft}с`}
+            {phase === 'sessionComplete' && 'Сесія завершена'}
+          </Text>
+        </View>
       </View>
 
-      {/* 3. Visual Breathing Companion (Central Animated Orb) */}
+      {/* 3. Target Retention Selector Pills (Interactive before starting) */}
+      {phase === 'idle' && (
+        <View style={styles.retentionSelectorContainer}>
+          <Text style={styles.retentionSelectorTitle}>Цільова затримка дихання:</Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.retentionScroll}
+          >
+            {RETENTION_TARGET_OPTIONS.map((opt) => {
+              const isSelected =
+                selectedTarget !== null
+                  ? selectedTarget === opt.value
+                  : opt.value === activeTarget;
+              return (
+                <TouchableOpacity
+                  key={opt.label}
+                  activeOpacity={0.75}
+                  onPress={() => handleSelectRetentionTarget(opt.value)}
+                  style={[
+                    styles.retentionTargetPill,
+                    isSelected && styles.retentionTargetPillActive,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.retentionTargetText,
+                      isSelected && styles.retentionTargetTextActive,
+                    ]}
+                  >
+                    {opt.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        </View>
+      )}
+
+      {/* 4. Central Breathing Visualizer Orb */}
       <View style={styles.orbWrapper}>
-        {/* Soft Electric Blue / Cyan Radial Aura */}
+        {/* Hypnotic Pulsating Halo Aura */}
         <Animated.View
           style={[
             styles.haloAura,
-            {
-              backgroundColor: accentGlow,
-              shadowColor: accent,
-            },
             auraStyle,
+            {
+              backgroundColor: phase === 'recovery' ? warmGlow : accentGlow,
+              shadowColor: phase === 'recovery' ? warmSunlight : accent,
+            },
           ]}
         />
 
-        {/* Luminous Central Breathing Orb */}
+        {/* Rotating Starlight Shimmer for Phase 2 Retention */}
+        <Animated.View style={[styles.starlightContainer, starlightStyle]}>
+          <Svg width={ORB_SIZE + 24} height={ORB_SIZE + 24} viewBox={`0 0 ${ORB_SIZE + 24} ${ORB_SIZE + 24}`}>
+            <Circle
+              cx={(ORB_SIZE + 24) / 2}
+              cy={(ORB_SIZE + 24) / 2}
+              r={(ORB_SIZE + 10) / 2}
+              stroke="rgba(255, 255, 255, 0.85)"
+              strokeWidth="2"
+              strokeDasharray="4 16"
+              fill="none"
+            />
+            <Circle
+              cx={(ORB_SIZE + 24) / 2}
+              cy={(ORB_SIZE + 24) / 2}
+              r={(ORB_SIZE + 18) / 2}
+              stroke="rgba(144, 205, 244, 0.55)"
+              strokeWidth="1.5"
+              strokeDasharray="2 24"
+              fill="none"
+            />
+          </Svg>
+        </Animated.View>
+
+        {/* Dynamic Breathing Orb */}
         <Animated.View style={[styles.orbBody, orbStyle]}>
           <LinearGradient
-            colors={[
-              'rgba(255, 255, 255, 0.95)',
-              'rgba(240, 249, 255, 0.9)',
-              'rgba(224, 242, 254, 0.88)',
-            ]}
-            start={{ x: 0.1, y: 0.1 }}
-            end={{ x: 0.9, y: 0.9 }}
+            colors={
+              phase === 'recovery'
+                ? ['#FFF9F2', '#FDE68A', '#F59E0B']
+                : ['#FFFFFF', '#EBF8FF', '#BEE3F8']
+            }
+            start={{ x: 0.2, y: 0 }}
+            end={{ x: 0.8, y: 1 }}
             style={styles.orbInnerGradient}
           >
-            {/* Concentric inner rims */}
-            <View style={[styles.innerRing, { borderColor: accent, opacity: 0.25 }]} />
-            <View style={[styles.innerRingSmall, { borderColor: '#63B3ED', opacity: 0.18 }]} />
+            {/* Concentric Subtle Rings */}
+            <View
+              style={[
+                styles.innerRing,
+                {
+                  borderColor:
+                    phase === 'recovery'
+                      ? 'rgba(217, 119, 6, 0.25)'
+                      : 'rgba(43, 108, 176, 0.20)',
+                },
+              ]}
+            />
+            <View
+              style={[
+                styles.innerRingSmall,
+                {
+                  borderColor:
+                    phase === 'recovery'
+                      ? 'rgba(217, 119, 6, 0.15)'
+                      : 'rgba(43, 108, 176, 0.12)',
+                },
+              ]}
+            />
           </LinearGradient>
         </Animated.View>
 
-        {/* SVG Progress Ring */}
-        <View style={styles.svgOverlay} pointerEvents="none">
-          <Svg width={ORB_SIZE} height={ORB_SIZE}>
-            <Defs>
-              <SvgLinearGradient id="wimHofGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <Stop offset="0%" stopColor="#2B6CB0" stopOpacity="1" />
-                <Stop offset="50%" stopColor="#4299E1" stopOpacity="0.9" />
-                <Stop offset="100%" stopColor="#F6AD55" stopOpacity="0.9" />
-              </SvgLinearGradient>
-            </Defs>
-
-            {/* Inactive Track */}
-            <Circle
-              cx={ORB_SIZE / 2}
-              cy={ORB_SIZE / 2}
-              r={RADIUS}
-              stroke="rgba(0, 0, 0, 0.06)"
-              strokeWidth={STROKE_WIDTH}
-              fill="transparent"
-            />
-
-            {/* Active Real-Time Smooth Progress Stroke */}
-            {phase !== 'idle' && (
-              <AnimatedCircle
-                cx={ORB_SIZE / 2}
-                cy={ORB_SIZE / 2}
-                r={RADIUS}
-                stroke="url(#wimHofGrad)"
-                strokeWidth={STROKE_WIDTH}
-                fill="transparent"
-                strokeDasharray={CIRCUMFERENCE}
-                animatedProps={animatedStrokeProps}
-                strokeLinecap="round"
-                rotation="-90"
-                origin={`${ORB_SIZE / 2}, ${ORB_SIZE / 2}`}
+        {/* SVG Circular Countdown / Progress Ring */}
+        <Svg
+          width={ORB_SIZE}
+          height={ORB_SIZE}
+          style={styles.svgOverlay}
+        >
+          <Defs>
+            <SvgLinearGradient id="wimHofGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+              <Stop
+                offset="0%"
+                stopColor={phase === 'recovery' ? '#F59E0B' : '#63B3ED'}
               />
-            )}
-          </Svg>
-        </View>
+              <Stop
+                offset="100%"
+                stopColor={phase === 'recovery' ? '#D97706' : '#2B6CB0'}
+              />
+            </SvgLinearGradient>
+          </Defs>
 
-        {/* Synchronized Phase HUD Content */}
-        <View style={styles.hudContainer} pointerEvents="none">
+          {/* Background Track */}
+          <Circle
+            cx={ORB_SIZE / 2}
+            cy={ORB_SIZE / 2}
+            r={RADIUS}
+            stroke="rgba(255, 255, 255, 0.55)"
+            strokeWidth={STROKE_WIDTH}
+            fill="none"
+          />
+
+          {/* Animated Progress Stroke */}
+          <AnimatedCircle
+            cx={ORB_SIZE / 2}
+            cy={ORB_SIZE / 2}
+            r={RADIUS}
+            stroke="url(#wimHofGradient)"
+            strokeWidth={STROKE_WIDTH}
+            strokeDasharray={CIRCUMFERENCE}
+            animatedProps={animatedStrokeProps}
+            strokeLinecap="round"
+            fill="none"
+            transform={`rotate(-90 ${ORB_SIZE / 2} ${ORB_SIZE / 2})`}
+          />
+        </Svg>
+
+        {/* Heads-Up Display (HUD) Content inside Orb */}
+        <View style={styles.hudContainer}>
+          {/* 1. Idle State */}
           {phase === 'idle' && (
             <>
-              <Text style={[styles.hudSubtitle, { color: NATURE_THEME.colors.textMuted }]}>
-                WIM HOF METHOD
+              <Text style={[styles.hudSubtitle, { color: accent }]}>
+                МЕТОД ВІМА ХОФА
               </Text>
-              <Text style={[styles.hudMainTitle, { color: accent }]}>30 вдихів</Text>
-              <Text style={styles.hudInstruction}>Торкніться для старту</Text>
+              <Text style={styles.hudMainTitle}>30 циклів</Text>
+              <Text style={styles.hudInstruction}>
+                {activeTarget > 0
+                  ? `Затримка: ${formatTime(activeTarget)}`
+                  : 'Вільний режим затримки'}
+              </Text>
             </>
           )}
 
+          {/* 2. Hyperventilation Phase (30 Breaths) */}
           {phase === 'hyperventilation' && (
             <>
-              <Text style={[styles.hudSubPhaseLabel, { color: accent }]}>
-                {breathSubPhase === 'inhale' ? 'ВДИХ' : 'ВИДИХ'}
+              <Text style={styles.hudBreathCount}>
+                {breathCount}
+                <Text style={styles.hudBreathTotal}> / {TOTAL_BREATHS_PER_ROUND}</Text>
               </Text>
-              <Text style={styles.hudBreathCount}>{breathCount}</Text>
-              <Text style={styles.hudInstruction}>із {TOTAL_BREATHS_PER_ROUND}</Text>
+              <Text style={[styles.hudSubPhaseLabel, { color: accent }]}>
+                {breathSubPhase === 'inhale' ? 'Глибокий вдих' : 'Вільний видих'}
+              </Text>
+              <Text style={styles.hudInstruction}>
+                {breathSubPhase === 'inhale' ? 'Наповніть живіт і груди' : 'Відпустіть повітря'}
+              </Text>
             </>
           )}
 
+          {/* 3. Retention Phase (Breath Hold on Exhale) */}
           {phase === 'retention' && (
             <>
-              <Text style={[styles.hudSubPhaseLabel, { color: accent }]}>ЗАТРИМКА</Text>
-              <Text style={styles.hudStopwatchText}>{formatTime(retentionSeconds)}</Text>
-              <Text style={styles.hudInstruction}>Не дихайте на повному видиху</Text>
+              <Text style={styles.hudRetentionTimer}>
+                {activeTarget > 0
+                  ? formatTime(retentionSecondsLeft)
+                  : formatTime(retentionElapsedSeconds)}
+              </Text>
+              <Text style={[styles.hudSubPhaseLabel, { color: accent }]}>
+                Затримка
+              </Text>
+              <Text style={styles.hudInstruction}>
+                Розслабте тіло та розум
+              </Text>
             </>
           )}
 
+          {/* 4. Recovery Breath Phase (15s Hold on full inhale) */}
           {phase === 'recovery' && (
             <>
-              <Text style={[styles.hudSubPhaseLabel, { color: '#C05621' }]}>ВІДНОВЛЕННЯ</Text>
-              <Text style={styles.hudStopwatchText}>{recoverySecondsLeft}с</Text>
-              <Text style={styles.hudInstruction}>Затримка на повному вдиху</Text>
+              <Text style={[styles.hudStopwatchText, { color: '#B45309' }]}>
+                {recoverySecondsLeft}
+                <Text style={styles.hudSecondsUnit}>с</Text>
+              </Text>
+              <Text style={[styles.hudSubPhaseLabel, { color: '#B45309' }]}>
+                Вдих та затримка
+              </Text>
+              <Text style={styles.hudInstruction}>
+                Глибокий вдих на повні легені
+              </Text>
             </>
           )}
 
+          {/* 5. Round Summary Intermission */}
           {phase === 'roundSummary' && (
             <>
-              <Text style={[styles.hudSubPhaseLabel, { color: accent }]}>РАУНД {currentRound}</Text>
-              <Text style={styles.hudSummaryTime}>{formatTime(roundHistory[roundHistory.length - 1]?.retentionSeconds || 0)}</Text>
-              <Text style={styles.hudInstruction}>Відпочинок ({restSecondsLeft}с)</Text>
+              <Text style={styles.hudSummaryTime}>
+                {formatTime(
+                  roundHistory[roundHistory.length - 1]?.retentionSeconds || 0
+                )}
+              </Text>
+              <Text style={[styles.hudSubPhaseLabel, { color: accent }]}>
+                Раунд {currentRound} виконано
+              </Text>
+              <Text style={styles.hudInstruction}>
+                Наступний запуск через {restSecondsLeft}с
+              </Text>
             </>
           )}
 
+          {/* 6. Session Complete */}
           {phase === 'sessionComplete' && (
             <>
-              <Text style={[styles.hudSubPhaseLabel, { color: '#319795' }]}>ВІДМІННО!</Text>
-              <Text style={styles.hudSummaryTime}>
-                {formatTime(
-                  roundHistory.reduce((acc, r) => acc + r.retentionSeconds, 0)
-                )}
+              <Ionicons name="sparkles" size={32} color={accent} style={{ marginBottom: 4 }} />
+              <Text style={styles.hudMainTitle}>Блискуче!</Text>
+              <Text style={styles.hudInstruction}>
+                {totalRounds} раунди завершено
               </Text>
-              <Text style={styles.hudInstruction}>Загальний час затримки</Text>
             </>
           )}
         </View>
       </View>
 
-      {/* 4. Interactive Action Section */}
+      {/* 5. Dynamic Action Controls (Thumb Reachable) */}
       <View style={styles.actionContainer}>
-        {/* Prominent Glowing Button during Retention: "Я готовий вдихнути" */}
+        {/* In Retention: Emergency Override Button "Вдихнути зараз" */}
         {phase === 'retention' ? (
           <TouchableOpacity
             activeOpacity={0.82}
             onPress={stopRetention}
-            style={[
-              styles.retentionActionButton,
-              { backgroundColor: accent, shadowColor: accent },
-            ]}
+            style={[styles.emergencyButton, { shadowColor: accent }]}
           >
-            <Ionicons name="sunny" size={20} color="#FFFFFF" style={{ marginRight: 8 }} />
-            <Text style={styles.retentionActionText}>Я готовий вдихнути</Text>
+            <LinearGradient
+              colors={['#3182CE', '#2B6CB0']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.emergencyGradient}
+            >
+              <Ionicons name="flash" size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
+              <Text style={styles.emergencyText}>Вдихнути зараз</Text>
+            </LinearGradient>
           </TouchableOpacity>
         ) : phase === 'roundSummary' ? (
           <TouchableOpacity
             activeOpacity={0.82}
             onPress={advanceToNextRound}
-            style={[
-              styles.retentionActionButton,
-              { backgroundColor: accent, shadowColor: accent },
-            ]}
+            style={[styles.emergencyButton, { shadowColor: accent }]}
           >
-            <Text style={styles.retentionActionText}>
-              Наступний раунд ({restSecondsLeft}с)
-            </Text>
-            <Ionicons name="arrow-forward" size={18} color="#FFFFFF" style={{ marginLeft: 8 }} />
+            <LinearGradient
+              colors={['#3182CE', '#2B6CB0']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.emergencyGradient}
+            >
+              <Text style={styles.emergencyText}>
+                Почати раунд {currentRound + 1}
+              </Text>
+              <Ionicons name="arrow-forward" size={18} color="#FFFFFF" style={{ marginLeft: 8 }} />
+            </LinearGradient>
           </TouchableOpacity>
         ) : (
-          /* Standard Controls Row */
+          /* Normal Controls: Reset, Play/Pause, Sound */
           <View style={styles.controlsRow}>
-            {/* Reset */}
+            {/* Reset Button */}
             <TouchableOpacity
               activeOpacity={0.7}
               onPress={resetSession}
               style={styles.actionButton}
-              accessibilityLabel="Скинути"
+              accessibilityLabel="Скинути сесію"
             >
-              <Ionicons name="refresh-outline" size={21} color={NATURE_THEME.colors.textPrimary} />
+              <Ionicons name="refresh" size={20} color={NATURE_THEME.colors.textPrimary} />
             </TouchableOpacity>
 
-            {/* Play / Pause */}
+            {/* Main Play / Pause Button */}
             <TouchableOpacity
               activeOpacity={0.85}
               onPress={togglePlayPause}
-              style={[
-                styles.playButton,
-                { backgroundColor: accent, shadowColor: accent },
-              ]}
-              accessibilityLabel={phase === 'hyperventilation' ? 'Пауза' : 'Почати'}
+              style={[styles.playButton, { shadowColor: accent }]}
             >
+              <LinearGradient
+                colors={['#3182CE', '#2B6CB0']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
               <Ionicons
                 name={phase === 'hyperventilation' ? 'pause' : 'play'}
-                size={34}
+                size={32}
                 color="#FFFFFF"
                 style={phase === 'hyperventilation' ? undefined : styles.playIconShift}
               />
             </TouchableOpacity>
 
-            {/* Sound Toggle */}
+            {/* Sound Ambient Toggle */}
             <TouchableOpacity
               activeOpacity={0.7}
               onPress={onToggleAmbient}
@@ -393,14 +545,14 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
                 styles.actionButton,
                 ambientEnabled && {
                   borderColor: accent,
-                  backgroundColor: 'rgba(255, 255, 255, 0.9)',
+                  backgroundColor: 'rgba(255, 255, 255, 0.95)',
                 },
               ]}
-              accessibilityLabel="Звук"
+              accessibilityLabel="Звук природи"
             >
               <Ionicons
                 name={ambientEnabled ? 'leaf' : 'leaf-outline'}
-                size={21}
+                size={20}
                 color={ambientEnabled ? accent : NATURE_THEME.colors.textPrimary}
               />
             </TouchableOpacity>
@@ -408,37 +560,33 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
         )}
       </View>
 
-      {/* 5. Lower Info Card with Safety Disclaimer */}
+      {/* 6. Lower Safety & History Card */}
       <View style={styles.cardContainer}>
         <View style={styles.descriptionCard}>
           <View style={styles.cardTopRow}>
             <View style={styles.cardTitleWrap}>
               <Text style={styles.cardTechniqueTitle}>Метод Віма Хофа (Wim Hof)</Text>
               <Text style={[styles.cardTagline, { color: accent }]}>
-                {phase === 'hyperventilation' && 'Глибоке безперервне дихання (30 циклів)'}
-                {phase === 'retention' && 'Затримка після спокійного видиху'}
-                {phase === 'recovery' && 'Повний вдих і відновлення на 15 секунд'}
-                {phase === 'roundSummary' && 'Відпочинок та відчуття внутрішньої сили'}
-                {(phase === 'idle' || phase === 'sessionComplete') && 'Гіпероксигенація, зміцнення судин та імунітету'}
-              </Text>
-            </View>
-            <View
-              style={[
-                styles.badgePill,
-                { backgroundColor: 'rgba(190, 227, 248, 0.45)', borderColor: accent },
-              ]}
-            >
-              <Text style={[styles.badgeText, { color: '#1A365D' }]}>
-                {totalRounds} раунди
+                {phase === 'hyperventilation' && '30 стрімких глибоких вдихів та легких видихів'}
+                {phase === 'retention' && 'Затримка дихання на видиху. Повна релаксація'}
+                {phase === 'recovery' && 'Глибокий вдих на повні легені. Затримка 15с'}
+                {phase === 'roundSummary' && 'Відпочинок перед наступним підходом'}
+                {(phase === 'idle' || phase === 'sessionComplete') &&
+                  'Оксигенація, зміцнення судин та імунітету'}
               </Text>
             </View>
           </View>
 
           {/* Safety Warning */}
           <View style={styles.warningBox}>
-            <Ionicons name="alert-circle-outline" size={16} color="#C53030" style={{ marginRight: 6, marginTop: 1 }} />
+            <Ionicons
+              name="alert-circle-outline"
+              size={15}
+              color="#DC2626"
+              style={{ marginRight: 6, marginTop: 1 }}
+            />
             <Text style={styles.warningText}>
-              Увага: виконуйте сидячи або лежачи в безпечному місці. Ніколи не практикуйте у воді або за кермом.
+              Виконуйте сидячи або лежачи. Ніколи не практикуйте у воді або за кермом.
             </Text>
           </View>
 
@@ -448,7 +596,9 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
               {roundHistory.map((res, i) => (
                 <View key={i} style={styles.historyChip}>
                   <Text style={styles.historyLabel}>Р{res.roundNumber}:</Text>
-                  <Text style={styles.historyValue}>{formatTime(res.retentionSeconds)}</Text>
+                  <Text style={styles.historyValue}>
+                    {formatTime(res.retentionSeconds)}
+                  </Text>
                 </View>
               ))}
             </View>
@@ -464,7 +614,8 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 6,
+    paddingVertical: 4,
+    ...(Platform.OS === 'web' ? { height: '100dvh' as any } : {}),
   },
   switcherContainer: {
     width: '100%',
@@ -478,16 +629,16 @@ const styles = StyleSheet.create({
   techniquePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 48,
+    minHeight: 40,
     paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingVertical: 6,
     borderRadius: NATURE_THEME.radius.pill,
     backgroundColor: NATURE_THEME.colors.cardBg,
     borderWidth: 1,
     borderColor: NATURE_THEME.colors.cardBorder,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
+    shadowOpacity: 0.05,
     shadowRadius: 4,
     gap: 6,
   },
@@ -497,25 +648,20 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   pillText: {
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '600',
     letterSpacing: 0.2,
   },
   pillTextActive: {
     fontWeight: '700',
   },
-  pillRatio: {
-    fontSize: 11,
-    fontWeight: '600',
-    marginLeft: 2,
-  },
   roundHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     width: '100%',
-    paddingHorizontal: 22,
-    marginVertical: 2,
+    paddingHorizontal: 18,
+    marginVertical: 1,
   },
   roundChip: {
     flexDirection: 'row',
@@ -524,19 +670,63 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: NATURE_THEME.radius.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.75)',
+    backgroundColor: 'rgba(255, 255, 255, 0.78)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.6)',
+    borderColor: 'rgba(255, 255, 255, 0.65)',
   },
   roundChipText: {
     fontSize: 11,
     fontWeight: '700',
     color: NATURE_THEME.colors.textPrimary,
   },
+  phaseBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: NATURE_THEME.radius.pill,
+    backgroundColor: 'rgba(255, 255, 255, 0.6)',
+  },
   phaseStatusText: {
-    fontSize: 12.5,
+    fontSize: 11.5,
     fontWeight: '700',
     letterSpacing: 0.2,
+  },
+  retentionSelectorContainer: {
+    width: '100%',
+    paddingHorizontal: 16,
+    marginVertical: 2,
+  },
+  retentionSelectorTitle: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: NATURE_THEME.colors.textSecondary,
+    marginBottom: 4,
+    marginLeft: 4,
+    letterSpacing: 0.3,
+  },
+  retentionScroll: {
+    gap: 6,
+    paddingVertical: 2,
+  },
+  retentionTargetPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: NATURE_THEME.radius.pill,
+    backgroundColor: 'rgba(255, 255, 255, 0.7)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.55)',
+  },
+  retentionTargetPillActive: {
+    backgroundColor: 'rgba(43, 108, 176, 0.9)',
+    borderColor: '#2B6CB0',
+  },
+  retentionTargetText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: NATURE_THEME.colors.textPrimary,
+  },
+  retentionTargetTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '700',
   },
   orbWrapper: {
     width: ORB_SIZE,
@@ -551,22 +741,29 @@ const styles = StyleSheet.create({
     height: ORB_SIZE * 0.88,
     borderRadius: (ORB_SIZE * 0.88) / 2,
     shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.7,
-    shadowRadius: 50,
-    elevation: 15,
+    shadowOpacity: 0.65,
+    shadowRadius: 40,
+    elevation: 12,
+  },
+  starlightContainer: {
+    position: 'absolute',
+    width: ORB_SIZE + 24,
+    height: ORB_SIZE + 24,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   orbBody: {
-    width: ORB_SIZE * 0.84,
-    height: ORB_SIZE * 0.84,
-    borderRadius: (ORB_SIZE * 0.84) / 2,
+    width: ORB_SIZE * 0.82,
+    height: ORB_SIZE * 0.82,
+    borderRadius: (ORB_SIZE * 0.82) / 2,
     overflow: 'hidden',
     borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.85)',
+    borderColor: 'rgba(255, 255, 255, 0.9)',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 16,
-    elevation: 8,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.1,
+    shadowRadius: 12,
+    elevation: 6,
   },
   orbInnerGradient: {
     flex: 1,
@@ -575,15 +772,15 @@ const styles = StyleSheet.create({
   },
   innerRing: {
     position: 'absolute',
-    width: '84%',
-    height: '84%',
+    width: '82%',
+    height: '82%',
     borderRadius: 9999,
     borderWidth: 1,
   },
   innerRingSmall: {
     position: 'absolute',
-    width: '68%',
-    height: '68%',
+    width: '66%',
+    height: '66%',
     borderRadius: 9999,
     borderWidth: 1,
   },
@@ -598,49 +795,67 @@ const styles = StyleSheet.create({
     position: 'absolute',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
   },
   hudSubtitle: {
-    fontSize: 10.5,
+    fontSize: 9.5,
     fontWeight: '700',
-    letterSpacing: 1.5,
+    letterSpacing: 1.4,
     marginBottom: 2,
   },
   hudMainTitle: {
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: '800',
+    color: NATURE_THEME.colors.textPrimary,
     textAlign: 'center',
-    letterSpacing: 0.5,
-  },
-  hudSubPhaseLabel: {
-    fontSize: 16,
-    fontWeight: '800',
-    letterSpacing: 2,
-    textTransform: 'uppercase',
+    letterSpacing: 0.4,
   },
   hudBreathCount: {
-    fontSize: 54,
-    fontWeight: '300',
+    fontSize: 44,
+    fontWeight: '700',
     color: NATURE_THEME.colors.textPrimary,
-    lineHeight: 60,
+    lineHeight: 48,
     letterSpacing: -1,
+  },
+  hudBreathTotal: {
+    fontSize: 20,
+    fontWeight: '500',
+    color: NATURE_THEME.colors.textSecondary,
+  },
+  hudRetentionTimer: {
+    fontSize: 40,
+    fontWeight: '700',
+    color: NATURE_THEME.colors.textPrimary,
+    fontVariant: ['tabular-nums'],
+    lineHeight: 46,
+    letterSpacing: -0.5,
   },
   hudStopwatchText: {
-    fontSize: 48,
-    fontWeight: '300',
-    color: NATURE_THEME.colors.textPrimary,
-    lineHeight: 56,
-    letterSpacing: -1,
+    fontSize: 42,
+    fontWeight: '700',
+    lineHeight: 48,
+    letterSpacing: -0.5,
+  },
+  hudSecondsUnit: {
+    fontSize: 20,
+    fontWeight: '500',
   },
   hudSummaryTime: {
-    fontSize: 42,
-    fontWeight: '300',
+    fontSize: 38,
+    fontWeight: '700',
     color: NATURE_THEME.colors.textPrimary,
-    lineHeight: 50,
+    lineHeight: 44,
+  },
+  hudSubPhaseLabel: {
+    fontSize: 14,
+    fontWeight: '800',
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+    marginTop: 2,
   },
   hudInstruction: {
-    fontSize: 11.5,
-    fontWeight: '500',
+    fontSize: 11,
+    fontWeight: '600',
     color: NATURE_THEME.colors.textSecondary,
     textAlign: 'center',
     marginTop: 2,
@@ -649,26 +864,31 @@ const styles = StyleSheet.create({
     width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 54,
+    minHeight: 52,
     marginVertical: 4,
   },
-  retentionActionButton: {
+  emergencyButton: {
+    width: '78%',
+    maxWidth: 280,
+    height: 48,
+    borderRadius: NATURE_THEME.radius.pill,
+    overflow: 'hidden',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.35,
+    shadowRadius: 10,
+    elevation: 8,
+  },
+  emergencyGradient: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 28,
-    paddingVertical: 14,
-    borderRadius: NATURE_THEME.radius.pill,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 12,
-    elevation: 8,
   },
-  retentionActionText: {
+  emergencyText: {
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '800',
     color: '#FFFFFF',
-    letterSpacing: 0.3,
+    letterSpacing: 0.4,
   },
   controlsRow: {
     flexDirection: 'row',
@@ -676,12 +896,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     width: '100%',
     paddingHorizontal: 24,
-    gap: 28,
+    gap: 26,
   },
   actionButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     backgroundColor: NATURE_THEME.colors.cardBg,
     borderWidth: 1,
     borderColor: NATURE_THEME.colors.cardBorder,
@@ -689,18 +909,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
+    shadowOpacity: 0.06,
+    shadowRadius: 5,
   },
   playButton: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+    width: 66,
+    height: 66,
+    borderRadius: 33,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.45,
-    shadowRadius: 16,
+    shadowOpacity: 0.4,
+    shadowRadius: 14,
     elevation: 10,
   },
   playIconShift: {
@@ -716,87 +937,77 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: NATURE_THEME.colors.cardBorder,
     borderRadius: NATURE_THEME.radius.lg,
-    padding: 13,
+    padding: 11,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
   },
   cardTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: 6,
+    marginBottom: 4,
   },
   cardTitleWrap: {
     flex: 1,
   },
   cardTechniqueTitle: {
-    fontSize: 14.5,
+    fontSize: 13.5,
     fontWeight: '700',
     color: NATURE_THEME.colors.textPrimary,
     letterSpacing: 0.2,
   },
   cardTagline: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '600',
     marginTop: 1,
   },
-  badgePill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: NATURE_THEME.radius.pill,
-    borderWidth: 1,
-  },
-  badgeText: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    letterSpacing: 0.3,
-  },
   warningBox: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    backgroundColor: 'rgba(254, 226, 226, 0.55)',
+    alignItems: 'center',
+    backgroundColor: 'rgba(254, 226, 226, 0.65)',
     borderWidth: 1,
     borderColor: 'rgba(239, 68, 68, 0.3)',
-    borderRadius: 10,
-    padding: 8,
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
     marginTop: 4,
   },
   warningText: {
     flex: 1,
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '600',
     color: '#991B1B',
-    lineHeight: 15,
+    lineHeight: 13,
   },
   historyRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginTop: 8,
-    paddingTop: 6,
+    gap: 6,
+    marginTop: 6,
+    paddingTop: 5,
     borderTopWidth: 1,
     borderTopColor: 'rgba(0, 0, 0, 0.06)',
   },
   historyChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    backgroundColor: 'rgba(255, 255, 255, 0.8)',
+    gap: 3,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 5,
+    backgroundColor: 'rgba(255, 255, 255, 0.85)',
     borderWidth: 1,
     borderColor: 'rgba(0, 0, 0, 0.08)',
   },
   historyLabel: {
-    fontSize: 10.5,
+    fontSize: 10,
     fontWeight: '700',
     color: NATURE_THEME.colors.textMuted,
   },
   historyValue: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '700',
     color: NATURE_THEME.colors.textPrimary,
   },

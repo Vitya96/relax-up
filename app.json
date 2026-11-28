@@ -5,7 +5,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "light",
     "experiments": {
       "baseUrl": "/relax-up"
     },
@@ -20,7 +20,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#0B110D",
+        "backgroundColor": "#FFF5EB",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -33,8 +33,8 @@
       "bundler": "metro",
       "name": "RelaxUp - Breathwork",
       "shortName": "RelaxUp",
-      "themeColor": "#0B110D",
-      "backgroundColor": "#0B110D",
+      "themeColor": "#FFF5EB",
+      "backgroundColor": "#FFF5EB",
       "display": "standalone",
       "orientation": "portrait",
       "startUrl": "/relax-up/"

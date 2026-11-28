@@ -5,6 +5,7 @@ import {
   Text,
   Platform,
   TouchableWithoutFeedback,
+  ImageBackground,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -97,10 +98,10 @@ export default function App() {
       };
 
       addMeta('apple-mobile-web-app-capable', 'yes');
-      addMeta('apple-mobile-web-app-status-bar-style', 'black-translucent');
+      addMeta('apple-mobile-web-app-status-bar-style', 'default');
       addMeta('apple-mobile-web-app-title', 'RelaxUp');
       addMeta('mobile-web-app-capable', 'yes');
-      addMeta('theme-color', '#0B110D');
+      addMeta('theme-color', '#FFF5EB');
     }
   }, []);
 
@@ -108,9 +109,19 @@ export default function App() {
     <SafeAreaProvider>
       <TouchableWithoutFeedback onPress={handleTouchUnlock}>
         <View style={styles.root}>
-          <StatusBar style="light" />
+          <StatusBar style="dark" />
 
-          {/* Living Nature Background with Organic Spores & Breathing Leaves */}
+          {/* Background Image: Pastel Cosmic-Aura Artwork */}
+          <ImageBackground
+            source={require('./assets/images/bg-aura.jpg')}
+            resizeMode="cover"
+            style={StyleSheet.absoluteFill}
+          >
+            {/* Subtle Translucent Overlay for Smooth Contrast */}
+            <View style={styles.tintOverlay} />
+          </ImageBackground>
+
+          {/* Living Pulsing Halo & Floating Light Spores */}
           <AbstractCanvas
             accentColor={pattern.theme.accent}
             accentGlow={pattern.theme.accentGlow}
@@ -126,7 +137,7 @@ export default function App() {
               </View>
 
               <View style={styles.topBadge}>
-                <Ionicons name="headset-outline" size={13} color={NATURE_THEME.colors.warmAmber} />
+                <Ionicons name="headset-outline" size={14} color={NATURE_THEME.colors.textPrimary} />
                 <Text style={styles.topBadgeText}>У навушниках глибше</Text>
               </View>
             </View>
@@ -158,7 +169,11 @@ export default function App() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: NATURE_THEME.colors.bgDark,
+    backgroundColor: NATURE_THEME.colors.bgAura,
+  },
+  tintOverlay: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
   },
   safeArea: {
     flex: 1,
@@ -182,7 +197,7 @@ const styles = StyleSheet.create({
   },
   brandSubtitle: {
     fontSize: 9,
-    fontWeight: '600',
+    fontWeight: '700',
     color: NATURE_THEME.colors.textSecondary,
     letterSpacing: 1.8,
     marginTop: 1,
@@ -191,15 +206,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 11,
-    paddingVertical: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     borderRadius: NATURE_THEME.radius.pill,
     backgroundColor: NATURE_THEME.colors.cardBg,
     borderWidth: 1,
     borderColor: NATURE_THEME.colors.cardBorder,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
   },
   topBadgeText: {
-    fontSize: 10.5,
+    fontSize: 11,
     fontWeight: '600',
     color: NATURE_THEME.colors.textSecondary,
     letterSpacing: 0.2,

@@ -26,10 +26,10 @@ export const BREATHING_PATTERNS: BreathingPattern[] = [
     theme: {
       id: 'morning-mist',
       name: 'Ранковий туман',
-      accent: '#7EAA92',
-      accentGlow: 'rgba(126, 170, 146, 0.45)',
-      badgeBg: 'rgba(126, 170, 146, 0.14)',
-      badgeText: '#A8D5BD',
+      accent: '#2C7A7B', // Soft mint / teal
+      accentGlow: 'rgba(168, 230, 207, 0.7)',
+      badgeBg: 'rgba(168, 230, 207, 0.35)',
+      badgeText: '#1D4044',
     },
   },
   {
@@ -69,10 +69,10 @@ export const BREATHING_PATTERNS: BreathingPattern[] = [
     theme: {
       id: 'deep-forest',
       name: 'Глибокий ліс',
-      accent: '#4E8777',
-      accentGlow: 'rgba(78, 135, 119, 0.45)',
-      badgeBg: 'rgba(78, 135, 119, 0.16)',
-      badgeText: '#86BFB0',
+      accent: '#234E52', // Deep teal
+      accentGlow: 'rgba(129, 230, 217, 0.7)',
+      badgeBg: 'rgba(129, 230, 217, 0.35)',
+      badgeText: '#183B3F',
     },
   },
   {
@@ -106,10 +106,10 @@ export const BREATHING_PATTERNS: BreathingPattern[] = [
     theme: {
       id: 'twilight-calm',
       name: 'Вечірній спокій',
-      accent: '#718096',
-      accentGlow: 'rgba(113, 128, 150, 0.45)',
-      badgeBg: 'rgba(113, 128, 150, 0.16)',
-      badgeText: '#CBD5E0',
+      accent: '#B83280', // Blush pink / rose
+      accentGlow: 'rgba(255, 211, 182, 0.75)',
+      badgeBg: 'rgba(255, 211, 182, 0.45)',
+      badgeText: '#702459',
     },
   },
   {
@@ -149,10 +149,10 @@ export const BREATHING_PATTERNS: BreathingPattern[] = [
     theme: {
       id: 'amber-clay',
       name: 'Тепла земля',
-      accent: '#E0B075',
-      accentGlow: 'rgba(224, 176, 117, 0.45)',
-      badgeBg: 'rgba(224, 176, 117, 0.16)',
-      badgeText: '#F7D7A8',
+      accent: '#C05621', // Warm sunlight amber
+      accentGlow: 'rgba(254, 215, 148, 0.75)',
+      badgeBg: 'rgba(254, 215, 148, 0.45)',
+      badgeText: '#652B19',
     },
   },
 ];

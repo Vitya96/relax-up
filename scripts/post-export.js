@@ -36,7 +36,7 @@ if (fs.existsSync(indexPath)) {
       height: 100dvh;
       margin: 0;
       padding: 0;
-      background-color: #0B110D;
+      background-color: #FFF5EB;
       overflow: hidden;
       overscroll-behavior: none;
       touch-action: manipulation;

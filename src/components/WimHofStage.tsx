@@ -17,6 +17,8 @@ import Svg, {
   Defs,
   LinearGradient as SvgLinearGradient,
   Stop,
+  Polygon,
+  Rect,
 } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -29,7 +31,6 @@ import {
   TOTAL_BREATHS_PER_ROUND,
   RETENTION_TARGET_OPTIONS,
 } from '../hooks/useWimHofEngine';
-import { RetentionTarget } from '../types/wimHof';
 
 const { width, height } = Dimensions.get('window');
 // Responsive orb sizing tuned for mobile screens to avoid scrolling
@@ -56,10 +57,9 @@ interface WimHofStageProps {
 export const WimHofStage: React.FC<WimHofStageProps> = ({
   currentPattern,
   onSelectPattern,
-  ambientEnabled,
-  onToggleAmbient,
 }) => {
   const {
+    isPlaying,
     totalRounds,
     currentRound,
     phase,
@@ -85,8 +85,8 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
   } = useWimHofEngine();
 
   // Ice & Celestial aesthetic palette
-  const accent = '#2B6CB0'; // Electric ice blue
-  const accentGlow = 'rgba(144, 205, 244, 0.75)';
+  const accent = '#2563EB'; // Vibrant royal blue
+  const accentGlow = 'rgba(96, 165, 250, 0.75)';
   const warmSunlight = '#E0B075';
   const warmGlow = 'rgba(224, 176, 117, 0.85)';
 
@@ -123,10 +123,13 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
   };
 
   const cycleTotalRounds = () => {
-    if (phase !== 'idle') return;
+    if (phase !== 'idle' && !isPlaying) return;
     safeHaptic.selection(true);
     setTotalRounds((prev) => (prev % 5) + 1);
   };
+
+  // Determine whether master button shows Play or Pause
+  const isCurrentlyRunning = isPlaying && phase === 'hyperventilation';
 
   return (
     <View style={styles.container}>
@@ -203,8 +206,14 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
         <View style={styles.phaseBadge}>
           <Text style={[styles.phaseStatusText, { color: accent }]}>
             {phase === 'idle' && 'Готовий до старту'}
-            {phase === 'hyperventilation' && `Вдих / Видих (${breathCount}/30)`}
-            {phase === 'retention' && (activeTarget > 0 ? `Затримка ${formatTime(activeTarget)}` : 'Вільна затримка')}
+            {phase === 'hyperventilation' &&
+              (isPlaying
+                ? `Вдих / Видих (${breathCount}/30)`
+                : `Пауза (${breathCount}/30)`)}
+            {phase === 'retention' &&
+              (activeTarget > 0
+                ? `Затримка ${formatTime(activeTarget)}`
+                : 'Вільна затримка')}
             {phase === 'recovery' && 'Відновлення (15с)'}
             {phase === 'roundSummary' && `Перепочинок ${restSecondsLeft}с`}
             {phase === 'sessionComplete' && 'Сесія завершена'}
@@ -212,7 +221,7 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
         </View>
       </View>
 
-      {/* 3. Target Retention Selector Pills (Interactive before starting) */}
+      {/* 3. Target Retention Selector Pills (Active before starting) */}
       {phase === 'idle' && (
         <View style={styles.retentionSelectorContainer}>
           <Text style={styles.retentionSelectorTitle}>Цільова затримка дихання:</Text>
@@ -309,7 +318,7 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
                   borderColor:
                     phase === 'recovery'
                       ? 'rgba(217, 119, 6, 0.25)'
-                      : 'rgba(43, 108, 176, 0.20)',
+                      : 'rgba(37, 99, 235, 0.20)',
                 },
               ]}
             />
@@ -320,7 +329,7 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
                   borderColor:
                     phase === 'recovery'
                       ? 'rgba(217, 119, 6, 0.15)'
-                      : 'rgba(43, 108, 176, 0.12)',
+                      : 'rgba(37, 99, 235, 0.12)',
                 },
               ]}
             />
@@ -337,11 +346,11 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
             <SvgLinearGradient id="wimHofGradient" x1="0%" y1="0%" x2="100%" y2="100%">
               <Stop
                 offset="0%"
-                stopColor={phase === 'recovery' ? '#F59E0B' : '#63B3ED'}
+                stopColor={phase === 'recovery' ? '#F59E0B' : '#60A5FA'}
               />
               <Stop
                 offset="100%"
-                stopColor={phase === 'recovery' ? '#D97706' : '#2B6CB0'}
+                stopColor={phase === 'recovery' ? '#D97706' : '#1D4ED8'}
               />
             </SvgLinearGradient>
           </Defs>
@@ -379,11 +388,11 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
               <Text style={[styles.hudSubtitle, { color: accent }]}>
                 МЕТОД ВІМА ХОФА
               </Text>
-              <Text style={styles.hudMainTitle}>30 циклів</Text>
+              <Text style={styles.hudMainTitle}>30 вдихів</Text>
               <Text style={styles.hudInstruction}>
                 {activeTarget > 0
                   ? `Затримка: ${formatTime(activeTarget)}`
-                  : 'Вільний режим затримки'}
+                  : 'Вільна затримка'}
               </Text>
             </>
           )}
@@ -399,7 +408,7 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
                 {breathSubPhase === 'inhale' ? 'Глибокий вдих' : 'Вільний видих'}
               </Text>
               <Text style={styles.hudInstruction}>
-                {breathSubPhase === 'inhale' ? 'Наповніть живіт і груди' : 'Відпустіть повітря'}
+                {breathSubPhase === 'inhale' ? 'Наповніть легені' : 'Відпустіть видих'}
               </Text>
             </>
           )}
@@ -416,7 +425,7 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
                 Затримка
               </Text>
               <Text style={styles.hudInstruction}>
-                Розслабте тіло та розум
+                Затримайте дихання. Розслабте тіло
               </Text>
             </>
           )}
@@ -432,7 +441,7 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
                 Вдих та затримка
               </Text>
               <Text style={styles.hudInstruction}>
-                Глибокий вдих на повні легені
+                Глибокий вдих на повні легені. Затримка 15с
               </Text>
             </>
           )}
@@ -446,10 +455,10 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
                 )}
               </Text>
               <Text style={[styles.hudSubPhaseLabel, { color: accent }]}>
-                Раунд {currentRound} виконано
+                Підхід {currentRound} із {totalRounds}
               </Text>
               <Text style={styles.hudInstruction}>
-                Наступний запуск через {restSecondsLeft}с
+                Наступний раунд через {restSecondsLeft}с
               </Text>
             </>
           )}
@@ -457,43 +466,45 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
           {/* 6. Session Complete */}
           {phase === 'sessionComplete' && (
             <>
-              <Ionicons name="sparkles" size={32} color={accent} style={{ marginBottom: 4 }} />
-              <Text style={styles.hudMainTitle}>Блискуче!</Text>
+              <Text style={styles.hudMainTitle}>Чудово!</Text>
+              <Text style={[styles.hudSubPhaseLabel, { color: accent }]}>
+                Сесія завершена
+              </Text>
               <Text style={styles.hudInstruction}>
-                {totalRounds} раунди завершено
+                {totalRounds} раунди виконано
               </Text>
             </>
           )}
         </View>
       </View>
 
-      {/* 5. Dynamic Action Controls (Thumb Reachable) */}
+      {/* 5. SINGLE MASTER FLOATING ACTION BUTTON */}
       <View style={styles.actionContainer}>
-        {/* In Retention: Emergency Override Button "Вдихнути зараз" */}
         {phase === 'retention' ? (
+          /* Prominent Emergency Override Button in Retention */
           <TouchableOpacity
             activeOpacity={0.82}
             onPress={stopRetention}
             style={[styles.emergencyButton, { shadowColor: accent }]}
           >
             <LinearGradient
-              colors={['#3182CE', '#2B6CB0']}
+              colors={['#2563EB', '#1D4ED8']}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={styles.emergencyGradient}
             >
-              <Ionicons name="flash" size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
               <Text style={styles.emergencyText}>Вдихнути зараз</Text>
             </LinearGradient>
           </TouchableOpacity>
         ) : phase === 'roundSummary' ? (
+          /* Next Round Action */
           <TouchableOpacity
             activeOpacity={0.82}
             onPress={advanceToNextRound}
             style={[styles.emergencyButton, { shadowColor: accent }]}
           >
             <LinearGradient
-              colors={['#3182CE', '#2B6CB0']}
+              colors={['#2563EB', '#1D4ED8']}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={styles.emergencyGradient}
@@ -501,62 +512,44 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
               <Text style={styles.emergencyText}>
                 Почати раунд {currentRound + 1}
               </Text>
-              <Ionicons name="arrow-forward" size={18} color="#FFFFFF" style={{ marginLeft: 8 }} />
             </LinearGradient>
           </TouchableOpacity>
         ) : (
-          /* Normal Controls: Reset, Play/Pause, Sound */
-          <View style={styles.controlsRow}>
-            {/* Reset Button */}
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={resetSession}
-              style={styles.actionButton}
-              accessibilityLabel="Скинути сесію"
-            >
-              <Ionicons name="refresh" size={20} color={NATURE_THEME.colors.textPrimary} />
-            </TouchableOpacity>
+          /* Centered 76x76px Luxury Glassmorphic Master Play/Pause Button */
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={togglePlayPause}
+            style={[
+              styles.masterButton,
+              isCurrentlyRunning && styles.masterButtonActive,
+            ]}
+            accessibilityLabel={isCurrentlyRunning ? 'Пауза' : 'Старт'}
+          >
+            <LinearGradient
+              colors={
+                isCurrentlyRunning
+                  ? ['#1D4ED8', '#1E40AF']
+                  : ['#2563EB', '#1D4ED8']
+              }
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
 
-            {/* Main Play / Pause Button */}
-            <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={togglePlayPause}
-              style={[styles.playButton, { shadowColor: accent }]}
-            >
-              <LinearGradient
-                colors={['#3182CE', '#2B6CB0']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={StyleSheet.absoluteFill}
-              />
-              <Ionicons
-                name={phase === 'hyperventilation' ? 'pause' : 'play'}
-                size={32}
-                color="#FFFFFF"
-                style={phase === 'hyperventilation' ? undefined : styles.playIconShift}
-              />
-            </TouchableOpacity>
-
-            {/* Sound Ambient Toggle */}
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={onToggleAmbient}
-              style={[
-                styles.actionButton,
-                ambientEnabled && {
-                  borderColor: accent,
-                  backgroundColor: 'rgba(255, 255, 255, 0.95)',
-                },
-              ]}
-              accessibilityLabel="Звук природи"
-            >
-              <Ionicons
-                name={ambientEnabled ? 'leaf' : 'leaf-outline'}
-                size={20}
-                color={ambientEnabled ? accent : NATURE_THEME.colors.textPrimary}
-              />
-            </TouchableOpacity>
-          </View>
+            {/* Pure SVG Icon: Guaranteed cross-platform rendering (no missing font glyphs) */}
+            <Svg width={36} height={36} viewBox="0 0 36 36">
+              {isCurrentlyRunning ? (
+                /* Pause bars ❚❚ */
+                <>
+                  <Rect x="8" y="7" width="6" height="22" rx="2" fill="#FFFFFF" />
+                  <Rect x="22" y="7" width="6" height="22" rx="2" fill="#FFFFFF" />
+                </>
+              ) : (
+                /* Play triangle ▶ */
+                <Polygon points="12,7 28,18 12,29" fill="#FFFFFF" />
+              )}
+            </Svg>
+          </TouchableOpacity>
         )}
       </View>
 
@@ -579,14 +572,8 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
 
           {/* Safety Warning */}
           <View style={styles.warningBox}>
-            <Ionicons
-              name="alert-circle-outline"
-              size={15}
-              color="#DC2626"
-              style={{ marginRight: 6, marginTop: 1 }}
-            />
             <Text style={styles.warningText}>
-              Виконуйте сидячи або лежачи. Ніколи не практикуйте у воді або за кермом.
+              Увага: виконуйте сидячи або лежачи. Ніколи не практикуйте у воді або за кермом.
             </Text>
           </View>
 
@@ -716,8 +703,8 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.55)',
   },
   retentionTargetPillActive: {
-    backgroundColor: 'rgba(43, 108, 176, 0.9)',
-    borderColor: '#2B6CB0',
+    backgroundColor: 'rgba(37, 99, 235, 0.9)',
+    borderColor: '#2563EB',
   },
   retentionTargetText: {
     fontSize: 11,
@@ -864,8 +851,27 @@ const styles = StyleSheet.create({
     width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 52,
+    minHeight: 80,
     marginVertical: 4,
+  },
+  masterButton: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    shadowColor: '#2563EB',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.45,
+    shadowRadius: 16,
+    elevation: 10,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.7)',
+  },
+  masterButtonActive: {
+    shadowColor: '#1E40AF',
+    shadowRadius: 20,
   },
   emergencyButton: {
     width: '78%',
@@ -873,6 +879,7 @@ const styles = StyleSheet.create({
     height: 48,
     borderRadius: NATURE_THEME.radius.pill,
     overflow: 'hidden',
+    shadowColor: '#2563EB',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.35,
     shadowRadius: 10,
@@ -880,7 +887,6 @@ const styles = StyleSheet.create({
   },
   emergencyGradient: {
     flex: 1,
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -889,43 +895,6 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#FFFFFF',
     letterSpacing: 0.4,
-  },
-  controlsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: '100%',
-    paddingHorizontal: 24,
-    gap: 26,
-  },
-  actionButton: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: NATURE_THEME.colors.cardBg,
-    borderWidth: 1,
-    borderColor: NATURE_THEME.colors.cardBorder,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 5,
-  },
-  playButton: {
-    width: 66,
-    height: 66,
-    borderRadius: 33,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 14,
-    elevation: 10,
-  },
-  playIconShift: {
-    marginLeft: 3,
   },
   cardContainer: {
     width: '100%',

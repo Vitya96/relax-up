@@ -28,7 +28,6 @@ export const RETENTION_TARGET_OPTIONS: { label: string; value: RetentionTarget }
   { label: 'Вільний', value: 0 },
 ];
 
-// Progressive default retention targets: Round 1 = 1:30, Round 2 = 2:00, Round 3 = 3:00
 export function getProgressiveTarget(round: number): RetentionTarget {
   switch (round) {
     case 1:
@@ -47,6 +46,7 @@ export function getProgressiveTarget(round: number): RetentionTarget {
 }
 
 export function useWimHofEngine() {
+  const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [totalRounds, setTotalRounds] = useState<number>(3);
   const [currentRound, setCurrentRound] = useState<number>(1);
   const [phase, setPhase] = useState<WimHofPhase>('idle');
@@ -83,28 +83,44 @@ export function useWimHofEngine() {
   const recoveryTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const restTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // State refs for async callbacks
-  const phaseRef = useRef<WimHofPhase>(phase);
-  phaseRef.current = phase;
-
-  const currentRoundRef = useRef<number>(currentRound);
-  currentRoundRef.current = currentRound;
-
-  const totalRoundsRef = useRef<number>(totalRounds);
-  totalRoundsRef.current = totalRounds;
-
+  // Synchronous State refs (prevent stale closure lock)
+  const isPlayingRef = useRef<boolean>(false);
+  const phaseRef = useRef<WimHofPhase>('idle');
+  const breathCountRef = useRef<number>(1);
+  const breathSubPhaseRef = useRef<'inhale' | 'exhale'>('inhale');
+  const currentRoundRef = useRef<number>(1);
+  const totalRoundsRef = useRef<number>(3);
   const activeTargetRef = useRef<RetentionTarget>(activeTarget);
-  activeTargetRef.current = activeTarget;
+  const retentionElapsedRef = useRef<number>(0);
 
-  const retentionElapsedRef = useRef<number>(retentionElapsedSeconds);
+  // Sync refs with reactive state
+  isPlayingRef.current = isPlaying;
+  phaseRef.current = phase;
+  breathCountRef.current = breathCount;
+  breathSubPhaseRef.current = breathSubPhase;
+  currentRoundRef.current = currentRound;
+  totalRoundsRef.current = totalRounds;
+  activeTargetRef.current = activeTarget;
   retentionElapsedRef.current = retentionElapsedSeconds;
 
   // Clear all background timers
   const clearAllTimers = useCallback(() => {
-    if (hyperventilationTimerRef.current) clearTimeout(hyperventilationTimerRef.current);
-    if (retentionTimerRef.current) clearInterval(retentionTimerRef.current);
-    if (recoveryTimerRef.current) clearInterval(recoveryTimerRef.current);
-    if (restTimerRef.current) clearInterval(restTimerRef.current);
+    if (hyperventilationTimerRef.current) {
+      clearTimeout(hyperventilationTimerRef.current);
+      hyperventilationTimerRef.current = null;
+    }
+    if (retentionTimerRef.current) {
+      clearInterval(retentionTimerRef.current);
+      retentionTimerRef.current = null;
+    }
+    if (recoveryTimerRef.current) {
+      clearInterval(recoveryTimerRef.current);
+      recoveryTimerRef.current = null;
+    }
+    if (restTimerRef.current) {
+      clearInterval(restTimerRef.current);
+      restTimerRef.current = null;
+    }
   }, []);
 
   // Update retention seconds left when target changes in idle mode
@@ -112,10 +128,14 @@ export function useWimHofEngine() {
     if (phase === 'idle') {
       setRetentionSecondsLeft(activeTarget > 0 ? activeTarget : 0);
       setRetentionElapsedSeconds(0);
+      retentionElapsedRef.current = 0;
     }
   }, [activeTarget, phase]);
 
-  // 1. Advance to Recovery Breath Phase (15s Hold on full inhale)
+  // Forward declaration of advanceToNextRound ref for recursion in rest timer
+  const advanceToNextRoundRef = useRef<() => void>(() => {});
+
+  // 1. Recovery Breath Phase (15s Hold on full inhale)
   const startRecoveryPhase = useCallback(() => {
     clearAllTimers();
     wimHofAudioEngine.stopRetentionDrone();
@@ -133,8 +153,12 @@ export function useWimHofEngine() {
       },
     ]);
 
+    phaseRef.current = 'recovery';
     setPhase('recovery');
+    isPlayingRef.current = true;
+    setIsPlaying(true);
     setRecoverySecondsLeft(RECOVERY_DURATION_S);
+
     safeHaptic.phaseChange('inhale', true);
 
     // Play recovery bell at start
@@ -145,7 +169,7 @@ export function useWimHofEngine() {
     cancelAnimation(glowOpacity);
     cancelAnimation(starlightRotation);
 
-    // Quick expansion to maximum scale 1.7 with warm golden aura that holds steady
+    // Quick expansion to maximum scale 1.7 with warm golden aura
     breathScale.value = withTiming(1.7, {
       duration: 1600,
       easing: Easing.out(Easing.quad),
@@ -162,10 +186,9 @@ export function useWimHofEngine() {
     recoveryTimerRef.current = setInterval(() => {
       setRecoverySecondsLeft((prev) => {
         if (prev <= 1) {
-          // Recovery finished!
           clearAllTimers();
           safeHaptic.completed(true);
-          wimHofAudioEngine.playRecoveryBell(); // Tibetan singing bowl marking end
+          wimHofAudioEngine.playRecoveryBell();
 
           // Gentle contraction back to baseline
           breathScale.value = withTiming(1.0, {
@@ -174,19 +197,22 @@ export function useWimHofEngine() {
           });
           glowOpacity.value = withTiming(0.35, { duration: 1400 });
 
-          // Check if session complete
           if (currentRoundRef.current >= totalRoundsRef.current) {
+            phaseRef.current = 'sessionComplete';
             setPhase('sessionComplete');
+            isPlayingRef.current = false;
+            setIsPlaying(false);
           } else {
+            phaseRef.current = 'roundSummary';
             setPhase('roundSummary');
             setRestSecondsLeft(5);
 
-            // 5-second gentle recovery intermission before next round starts
+            // 5-second gentle recovery intermission before next round
             restTimerRef.current = setInterval(() => {
               setRestSecondsLeft((r) => {
                 if (r <= 1) {
                   if (restTimerRef.current) clearInterval(restTimerRef.current);
-                  advanceToNextRound();
+                  advanceToNextRoundRef.current();
                   return 0;
                 }
                 return r - 1;
@@ -209,9 +235,13 @@ export function useWimHofEngine() {
   // 2. Start Retention Phase (Hold breath on exhale 1:00 - 5:00 min)
   const startRetentionPhase = useCallback(() => {
     clearAllTimers();
+    phaseRef.current = 'retention';
     setPhase('retention');
+    isPlayingRef.current = true;
+    setIsPlaying(true);
 
     const targetSec = activeTargetRef.current;
+    retentionElapsedRef.current = 0;
     setRetentionElapsedSeconds(0);
     setRetentionSecondsLeft(targetSec > 0 ? targetSec : 0);
 
@@ -236,7 +266,7 @@ export function useWimHofEngine() {
     );
     glowOpacity.value = 0.45;
 
-    // Slow hypnotic celestial starlight rotation (8s per revolution)
+    // Slow hypnotic celestial starlight rotation
     starlightRotation.value = 0;
     starlightRotation.value = withRepeat(
       withTiming(360, { duration: 8000, easing: Easing.linear }),
@@ -254,30 +284,23 @@ export function useWimHofEngine() {
     }
 
     retentionTimerRef.current = setInterval(() => {
-      setRetentionElapsedSeconds((prevElapsed) => {
-        const nextElapsed = prevElapsed + 1;
+      retentionElapsedRef.current += 1;
+      setRetentionElapsedSeconds(retentionElapsedRef.current);
 
-        if (targetSec > 0) {
-          // Countdown mode
-          setRetentionSecondsLeft((prevLeft) => {
-            const nextLeft = prevLeft - 1;
-            if (nextLeft <= 0) {
-              // Timer expired automatically!
-              stopRetention();
-              return 0;
-            }
-            return nextLeft;
-          });
-        } else {
-          // Free mode: safety cap at 5 minutes
-          if (nextElapsed >= MAX_FREE_RETENTION_SECONDS) {
+      if (targetSec > 0) {
+        setRetentionSecondsLeft((prevLeft) => {
+          const nextLeft = prevLeft - 1;
+          if (nextLeft <= 0) {
             stopRetention();
-            return nextElapsed;
+            return 0;
           }
+          return nextLeft;
+        });
+      } else {
+        if (retentionElapsedRef.current >= MAX_FREE_RETENTION_SECONDS) {
+          stopRetention();
         }
-
-        return nextElapsed;
-      });
+      }
     }, 1000);
   }, [
     breathScale,
@@ -288,12 +311,15 @@ export function useWimHofEngine() {
     stopRetention,
   ]);
 
-  // 3. Hyperventilation breath loop (30 deep paced breaths)
+  // 3. Hyperventilation breath step execution
   const runBreathStep = useCallback(
     (count: number, subPhase: 'inhale' | 'exhale') => {
-      if (phaseRef.current !== 'hyperventilation') return;
+      // Must be actively playing and in hyperventilation phase
+      if (!isPlayingRef.current || phaseRef.current !== 'hyperventilation') return;
 
+      breathCountRef.current = count;
       setBreathCount(count);
+      breathSubPhaseRef.current = subPhase;
       setBreathSubPhase(subPhase);
 
       const isLastBreath = count >= TOTAL_BREATHS_PER_ROUND;
@@ -303,7 +329,7 @@ export function useWimHofEngine() {
         wimHofAudioEngine.playInhale(1.8);
         safeHaptic.phaseChange('inhale', true);
 
-        // Pulsating orb expanding rapidly from 1.0 to 1.65 with bright radial light bloom
+        // Orb expands from 1.0 to 1.65
         breathScale.value = withTiming(1.65, {
           duration: INHALE_DURATION_MS,
           easing: Easing.bezier(0.4, 0.0, 0.2, 1),
@@ -323,7 +349,7 @@ export function useWimHofEngine() {
         wimHofAudioEngine.playExhale(1.4);
         safeHaptic.phaseChange('exhale', true);
 
-        // Softly contracting back to 1.0
+        // Orb contracts back to 1.0
         breathScale.value = withTiming(1.0, {
           duration: EXHALE_DURATION_MS,
           easing: Easing.bezier(0.4, 0.0, 0.2, 1),
@@ -337,7 +363,6 @@ export function useWimHofEngine() {
 
         hyperventilationTimerRef.current = setTimeout(() => {
           if (isLastBreath) {
-            // Harmonic singing bowl / double chime cue (528 Hz / 432 Hz)
             wimHofAudioEngine.playFinalBreathCue();
             startRetentionPhase();
           } else {
@@ -350,16 +375,26 @@ export function useWimHofEngine() {
   );
 
   // Start Hyperventilation phase
-  const startHyperventilation = useCallback(() => {
-    clearAllTimers();
-    wimHofAudioEngine.stopRetentionDrone();
-    setPhase('hyperventilation');
-    setBreathCount(1);
-    setBreathSubPhase('inhale');
+  const startHyperventilation = useCallback(
+    (initialCount: number = 1, initialSubPhase: 'inhale' | 'exhale' = 'inhale') => {
+      clearAllTimers();
+      wimHofAudioEngine.stopRetentionDrone();
 
-    // Run breath #1
-    runBreathStep(1, 'inhale');
-  }, [clearAllTimers, runBreathStep]);
+      // Synchronously set running flags
+      isPlayingRef.current = true;
+      setIsPlaying(true);
+      phaseRef.current = 'hyperventilation';
+      setPhase('hyperventilation');
+
+      breathCountRef.current = initialCount;
+      setBreathCount(initialCount);
+      breathSubPhaseRef.current = initialSubPhase;
+      setBreathSubPhase(initialSubPhase);
+
+      runBreathStep(initialCount, initialSubPhase);
+    },
+    [clearAllTimers, runBreathStep]
+  );
 
   // Advance to next round
   const advanceToNextRound = useCallback(() => {
@@ -367,40 +402,71 @@ export function useWimHofEngine() {
     wimHofAudioEngine.stopRetentionDrone();
     safeHaptic.selection(true);
 
-    setCurrentRound((prev) => {
-      const next = prev + 1;
-      return next;
-    });
+    const nextRound = currentRoundRef.current + 1;
+    currentRoundRef.current = nextRound;
+    setCurrentRound(nextRound);
 
-    setPhase('hyperventilation');
-    setBreathCount(1);
-    setBreathSubPhase('inhale');
-    runBreathStep(1, 'inhale');
-  }, [clearAllTimers, runBreathStep]);
+    startHyperventilation(1, 'inhale');
+  }, [clearAllTimers, startHyperventilation]);
 
-  // Master Play / Pause / Next toggle
-  const togglePlayPause = useCallback(() => {
+  advanceToNextRoundRef.current = advanceToNextRound;
+
+  // Master Play / Pause toggle
+  const togglePlayPause = useCallback(async () => {
     safeHaptic.selection(true);
-    wimHofAudioEngine.unlockAudio();
 
-    if (phase === 'idle') {
-      startHyperventilation();
-    } else if (phase === 'hyperventilation') {
-      // Pause
-      clearAllTimers();
-      setPhase('idle');
-      cancelAnimation(breathScale);
-      cancelAnimation(phaseProgress);
-      cancelAnimation(glowOpacity);
-      cancelAnimation(starlightRotation);
-      breathScale.value = withTiming(1.0, { duration: 300 });
-      glowOpacity.value = withTiming(0.35, { duration: 300 });
-    } else if (phase === 'retention') {
+    // CRITICAL: Unlock/Resume AudioContext synchronously on user gesture
+    await wimHofAudioEngine.unlockAudio();
+
+    if (phaseRef.current === 'idle') {
+      startHyperventilation(1, 'inhale');
+    } else if (phaseRef.current === 'hyperventilation') {
+      if (isPlayingRef.current) {
+        // Pause hyperventilation
+        clearAllTimers();
+        isPlayingRef.current = false;
+        setIsPlaying(false);
+        cancelAnimation(breathScale);
+        cancelAnimation(phaseProgress);
+        cancelAnimation(glowOpacity);
+        breathScale.value = withTiming(1.0, { duration: 300 });
+        glowOpacity.value = withTiming(0.35, { duration: 300 });
+      } else {
+        // Resume hyperventilation from current breath count & subphase
+        startHyperventilation(breathCountRef.current, breathSubPhaseRef.current);
+      }
+    } else if (phaseRef.current === 'retention') {
+      // In retention, master button immediately advances to recovery
       stopRetention();
-    } else if (phase === 'roundSummary') {
+    } else if (phaseRef.current === 'recovery') {
+      // Allow user to finish recovery breath early
+      clearAllTimers();
+      wimHofAudioEngine.playRecoveryBell();
+      safeHaptic.completed(true);
+      if (currentRoundRef.current >= totalRoundsRef.current) {
+        phaseRef.current = 'sessionComplete';
+        setPhase('sessionComplete');
+        isPlayingRef.current = false;
+        setIsPlaying(false);
+      } else {
+        phaseRef.current = 'roundSummary';
+        setPhase('roundSummary');
+        setRestSecondsLeft(5);
+        restTimerRef.current = setInterval(() => {
+          setRestSecondsLeft((r) => {
+            if (r <= 1) {
+              if (restTimerRef.current) clearInterval(restTimerRef.current);
+              advanceToNextRound();
+              return 0;
+            }
+            return r - 1;
+          });
+        }, 1000);
+      }
+    } else if (phaseRef.current === 'roundSummary') {
       if (restTimerRef.current) clearInterval(restTimerRef.current);
       advanceToNextRound();
-    } else if (phase === 'sessionComplete') {
+    } else if (phaseRef.current === 'sessionComplete') {
       resetSession();
     }
   }, [
@@ -408,9 +474,7 @@ export function useWimHofEngine() {
     breathScale,
     clearAllTimers,
     glowOpacity,
-    phase,
     phaseProgress,
-    starlightRotation,
     startHyperventilation,
     stopRetention,
   ]);
@@ -421,10 +485,17 @@ export function useWimHofEngine() {
     wimHofAudioEngine.stopRetentionDrone();
     safeHaptic.selection(true);
 
+    isPlayingRef.current = false;
+    setIsPlaying(false);
+    phaseRef.current = 'idle';
     setPhase('idle');
+    currentRoundRef.current = 1;
     setCurrentRound(1);
+    breathCountRef.current = 1;
     setBreathCount(1);
+    breathSubPhaseRef.current = 'inhale';
     setBreathSubPhase('inhale');
+    retentionElapsedRef.current = 0;
     setRetentionElapsedSeconds(0);
     setRetentionSecondsLeft(activeTarget > 0 ? activeTarget : 0);
     setRecoverySecondsLeft(RECOVERY_DURATION_S);
@@ -454,12 +525,13 @@ export function useWimHofEngine() {
     (target: RetentionTarget) => {
       safeHaptic.selection(true);
       setSelectedTarget(target);
-      if (phase === 'idle') {
+      if (phaseRef.current === 'idle') {
         setRetentionSecondsLeft(target > 0 ? target : 0);
         setRetentionElapsedSeconds(0);
+        retentionElapsedRef.current = 0;
       }
     },
-    [phase]
+    []
   );
 
   // Clean up audio & timers on unmount
@@ -471,6 +543,7 @@ export function useWimHofEngine() {
   }, [clearAllTimers]);
 
   return {
+    isPlaying,
     totalRounds,
     currentRound,
     phase,

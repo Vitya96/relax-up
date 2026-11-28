@@ -15,6 +15,14 @@ if (!fs.existsSync(distDir)) {
 fs.writeFileSync(noJekyllPath, '');
 console.log('Created dist/.nojekyll');
 
+// 1b. Copy custom SVG favicon to dist/
+const faviconSvgSrc = path.join(__dirname, '..', 'assets', 'favicon.svg');
+const faviconSvgDest = path.join(distDir, 'favicon.svg');
+if (fs.existsSync(faviconSvgSrc)) {
+  fs.copyFileSync(faviconSvgSrc, faviconSvgDest);
+  console.log('Copied custom SVG favicon to dist/favicon.svg');
+}
+
 // 2. Fix dist/index.html paths & PWA viewport
 if (fs.existsSync(indexPath)) {
   let html = fs.readFileSync(indexPath, 'utf8');
@@ -23,6 +31,15 @@ if (fs.existsSync(indexPath)) {
   html = html.replace(/\/relax-up\/relax-up\//g, '/relax-up/');
   html = html.replace(/src="\/(?!relax-up\/)/g, 'src="/relax-up/');
   html = html.replace(/href="\/(?!relax-up\/)/g, 'href="/relax-up/');
+
+  // Inject custom SVG favicon
+  if (!html.includes('favicon.svg')) {
+    const faviconTags = `
+    <link rel="icon" type="image/svg+xml" href="/relax-up/favicon.svg" />
+    <link rel="apple-touch-icon" href="/relax-up/favicon.svg" />
+    `;
+    html = html.replace('<head>', `<head>${faviconTags}`);
+  }
 
   // Add <base href="/relax-up/"> if not present in <head>
   if (!html.includes('<base ')) {

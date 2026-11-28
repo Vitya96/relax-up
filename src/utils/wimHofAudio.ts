@@ -5,14 +5,14 @@ class WimHofAudioEngine {
   private masterGain: any = null;
   private isUnlocked = false;
 
-  // Retention drone oscillators & gain
+  // Retention drone oscillators & nodes
   private droneOsc1: any = null;
   private droneOsc2: any = null;
   private droneFilter: any = null;
   private droneGain: any = null;
   private isDronePlaying = false;
 
-  private getAudioContext(): any {
+  public getAudioContext(): any {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return null;
     if (!this.ctx) {
       try {
@@ -31,19 +31,18 @@ class WimHofAudioEngine {
     return this.ctx;
   }
 
-  // iOS Safari requires AudioContext resume on user touch
-  public unlockAudio(): void {
-    if (this.isUnlocked || Platform.OS !== 'web') return;
-    const ctx = this.getAudioContext();
-    if (ctx) {
-      if (ctx.state === 'suspended') {
-        ctx.resume().then(() => {
-          this.isUnlocked = true;
-        }).catch(() => {});
-      } else {
+  // Direct unlock on user click/tap
+  public async unlockAudio(): Promise<void> {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    try {
+      const ctx = this.getAudioContext();
+      if (ctx && ctx.state === 'suspended') {
+        await ctx.resume();
+        this.isUnlocked = true;
+      } else if (ctx) {
         this.isUnlocked = true;
       }
-    }
+    } catch {}
   }
 
   // Generate gentle pink noise buffer for warm breath sweeps
@@ -76,7 +75,9 @@ class WimHofAudioEngine {
   public playInhale(durationSeconds: number = 1.8): void {
     const ctx = this.getAudioContext();
     if (!ctx) return;
-    this.unlockAudio();
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
 
     try {
       const buffer = this.createNoiseBuffer(durationSeconds + 0.2);
@@ -114,7 +115,9 @@ class WimHofAudioEngine {
   public playExhale(durationSeconds: number = 1.4): void {
     const ctx = this.getAudioContext();
     if (!ctx) return;
-    this.unlockAudio();
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
 
     try {
       const buffer = this.createNoiseBuffer(durationSeconds + 0.2);
@@ -151,7 +154,9 @@ class WimHofAudioEngine {
   public playFinalBreathCue(): void {
     const ctx = this.getAudioContext();
     if (!ctx) return;
-    this.unlockAudio();
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
 
     try {
       const playTone = (freq: number, startDelay: number, dur: number = 2.4) => {
@@ -186,13 +191,14 @@ class WimHofAudioEngine {
   public startRetentionDrone(): void {
     const ctx = this.getAudioContext();
     if (!ctx || this.isDronePlaying) return;
-    this.unlockAudio();
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
 
     try {
       this.stopRetentionDrone();
 
       this.droneGain = ctx.createGain();
-      // Very gentle volume: 0.035
       this.droneGain.gain.setValueAtTime(0.001, ctx.currentTime);
       this.droneGain.gain.linearRampToValueAtTime(0.038, ctx.currentTime + 1.8);
 
@@ -200,7 +206,7 @@ class WimHofAudioEngine {
       this.droneFilter.type = 'lowpass';
       this.droneFilter.frequency.setValueAtTime(180, ctx.currentTime);
 
-      // Base oscillator: 108 Hz (Sacred theta sub-harmonic)
+      // Base oscillator: 108 Hz
       this.droneOsc1 = ctx.createOscillator();
       this.droneOsc1.type = 'sine';
       this.droneOsc1.frequency.setValueAtTime(108, ctx.currentTime);
@@ -257,7 +263,9 @@ class WimHofAudioEngine {
   public playRecoveryBell(): void {
     const ctx = this.getAudioContext();
     if (!ctx) return;
-    this.unlockAudio();
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
 
     try {
       const harmonics = [264, 528, 792, 1056];

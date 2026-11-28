@@ -3,35 +3,28 @@ export type BreathPhase = 'inhale' | 'holdIn' | 'exhale' | 'holdOut';
 export interface PhaseConfig {
   phase: BreathPhase;
   duration: number; // in seconds
-  label: string; // e.g., "Inhale", "Hold", "Exhale", "Hold"
+  label: string; // Ukrainian: "Вдих", "Затримка", "Видих"
   instruction: string;
 }
 
-export interface PatternTheme {
-  bgDark: string;
-  cardBg: string;
-  primaryMuted: string;
-  primaryGlow: string;
-  accentSoft: string;
-  textColor: string;
-  textSecondary: string;
+export interface TechniqueTheme {
+  id: string;
+  name: string;
+  accent: string;
+  accentGlow: string;
+  badgeBg: string;
+  badgeText: string;
 }
 
 export interface BreathingPattern {
   id: string;
   name: string;
-  subtitle: string;
+  tagline: string;
   ratio: string;
   description: string;
-  benefits: string[];
+  badge: string; // e.g. "2–5 хвилин", "5–10 циклів"
   phases: PhaseConfig[];
-  theme: PatternTheme;
+  theme: TechniqueTheme;
 }
 
-export type SessionDuration = 120 | 300 | 600 | null; // seconds (2m, 5m, 10m, or Free Mode)
-
-export interface SessionStats {
-  completedCycles: number;
-  totalSeconds: number;
-  patternName: string;
-}
+export type SessionDuration = 120 | 300 | 600 | null; // seconds

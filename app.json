@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "RelaxUp - Deep Relaxation",
+    "name": "RelaxUp - Breathwork",
     "slug": "relaxup",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
     "experiments": {
       "baseUrl": "/relax-up"
     },
@@ -20,7 +20,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#FFF8ED",
+        "backgroundColor": "#0B110D",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -31,10 +31,10 @@
     "web": {
       "favicon": "./assets/favicon.png",
       "bundler": "metro",
-      "name": "RelaxUp - Deep Relaxation & Focus",
+      "name": "RelaxUp - Breathwork",
       "shortName": "RelaxUp",
-      "themeColor": "#FFF8ED",
-      "backgroundColor": "#FFF8ED",
+      "themeColor": "#0B110D",
+      "backgroundColor": "#0B110D",
       "display": "standalone",
       "orientation": "portrait",
       "startUrl": "/relax-up/"

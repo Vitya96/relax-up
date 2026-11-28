@@ -6,6 +6,9 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
+    "experiments": {
+      "baseUrl": "/relax-up"
+    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.relaxup.relaxation",
@@ -34,7 +37,7 @@
       "backgroundColor": "#FFF8ED",
       "display": "standalone",
       "orientation": "portrait",
-      "startUrl": "/"
+      "startUrl": "/relax-up/"
     },
     "plugins": [
       "expo-font"

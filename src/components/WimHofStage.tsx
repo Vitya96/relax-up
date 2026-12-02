@@ -197,7 +197,7 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
         >
           <Ionicons name="layers-outline" size={13} color={accent} />
           <Text style={styles.roundChipText}>
-            Раунд {currentRound} із {totalRounds}
+            Раунд {currentRound} з {totalRounds}
           </Text>
           {phase === 'idle' && (
             <Ionicons name="chevron-forward" size={11} color={NATURE_THEME.colors.textMuted} />
@@ -427,8 +427,8 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
               <Text style={styles.hudInstruction}>
                 {breathCount === TOTAL_BREATHS_PER_ROUND
                   ? 'Останній глибокий вдих і видих'
-                  : breathCount >= 20
-                  ? 'Ще 10 глибоких вдихів'
+                  : breathCount === 29
+                  ? 'Передостанній вдих'
                   : breathSubPhase === 'inhale'
                   ? 'Наповніть легені'
                   : 'Відпустіть повітря'}
@@ -478,7 +478,7 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
                 )}
               </Text>
               <Text style={[styles.hudSubPhaseLabel, { color: accent }]}>
-                Видихніть. Відпочиньте • Підхід {currentRound} із {totalRounds}
+                Видихніть • Раунд {currentRound} з {totalRounds}
               </Text>
               <Text style={styles.hudInstruction}>
                 Наступний раунд через {restSecondsLeft}с

@@ -1,20 +1,5 @@
 import { Platform } from 'react-native';
 
-export type WimHofVoiceCueId =
-  | 'approach_start'
-  | 'last_10'
-  | 'hold_breath'
-  | 'recovery_hold'
-  | 'exhale_relax';
-
-const VOICE_CUE_PATHS: Record<WimHofVoiceCueId, string> = {
-  approach_start: 'assets/audio/voice/approach_start.mp3',
-  last_10: 'assets/audio/voice/last_10.mp3',
-  hold_breath: 'assets/audio/voice/hold_breath.mp3',
-  recovery_hold: 'assets/audio/voice/recovery_hold.mp3',
-  exhale_relax: 'assets/audio/voice/exhale_relax.mp3',
-};
-
 class BreathAudioEngine {
   private ctx: any = null;
   private masterGain: any = null;
@@ -22,16 +7,11 @@ class BreathAudioEngine {
   private breathNoiseBuffer: any = null;
   private enabled = true;
 
-  // Reusable HTMLAudioElement & availability cache for pre-recorded MP3 cues
-  private voiceAudioEl: HTMLAudioElement | null = null;
-  private cueAvailability: Partial<Record<WimHofVoiceCueId, boolean>> = {};
-  private availabilityProbed = false;
-
   // Track currently playing breath nodes so pause/reset stops them cleanly
   private activeBreathSource: any = null;
   private activeBreathGain: any = null;
 
-  // Retention space drone oscillators & nodes (432 Hz & 108 Hz binaural chord)
+  // Retention theta binaural pad nodes (432 Hz)
   private retentionOscillators: any[] = [];
   private retentionFilter: any = null;
   private retentionGain: any = null;
@@ -66,120 +46,79 @@ class BreathAudioEngine {
   }
 
   /**
-   * Probe optional MP3 cues once so missing files never stall or spam console during sessions.
-   */
-  private async probeVoiceAssets(): Promise<void> {
-    if (this.availabilityProbed || Platform.OS !== 'web' || typeof fetch === 'undefined') {
-      return;
-    }
-    this.availabilityProbed = true;
-
-    const entries = Object.entries(VOICE_CUE_PATHS) as [WimHofVoiceCueId, string][];
-    await Promise.all(
-      entries.map(async ([cueId, relativePath]) => {
-        try {
-          const res = await fetch(relativePath, { method: 'HEAD' });
-          const contentType = res.headers.get('content-type') || '';
-          // Ensure static SPA 404.html fallback (text/html) isn't mistaken for an MP3
-          this.cueAvailability[cueId] = res.ok && !contentType.includes('text/html');
-        } catch {
-          this.cueAvailability[cueId] = false;
-        }
-      })
-    );
-  }
-
-  /**
-   * Safely unlock AudioContext and warm HTMLAudioElement on user tap (iOS Safari / PWA policy)
+   * Create and resume AudioContext on the user's first tap (Web & Mobile Safari safe)
    */
   public async unlockAudio(): Promise<void> {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
-
     try {
-      const audioCtx = this.getAudioContext();
-      if (audioCtx && audioCtx.state === 'suspended') {
-        await audioCtx.resume();
+      const ctx = this.getAudioContext();
+      if (ctx && ctx.state === 'suspended') {
+        await ctx.resume();
       }
-    } catch {}
-
-    try {
-      if (!this.voiceAudioEl && typeof Audio !== 'undefined') {
-        this.voiceAudioEl = new Audio();
-        this.voiceAudioEl.preload = 'auto';
-        this.voiceAudioEl.volume = 0.75;
-      }
-      // Probe optional pre-recorded voice assets silently in background
-      void this.probeVoiceAssets();
     } catch {}
   }
 
   public setEnabled(enabled: boolean): void {
-    this.enabled = enabled;
-    const ctx = this.getAudioContext();
-    if (ctx && this.masterGain) {
-      const now = ctx.currentTime;
-      this.masterGain.gain.cancelScheduledValues(now);
-      this.masterGain.gain.setValueAtTime(this.masterGain.gain.value, now);
-      this.masterGain.gain.linearRampToValueAtTime(enabled ? 0.75 : 0.0, now + 0.15);
-    }
-    if (!enabled) {
-      this.stopActiveBreath();
-      this.stopRetentionHold();
-      this.stopAmbient();
-      this.stopVoiceCue();
-    }
+    try {
+      this.enabled = enabled;
+      const ctx = this.getAudioContext();
+      if (ctx && this.masterGain) {
+        const now = ctx.currentTime;
+        this.masterGain.gain.cancelScheduledValues(now);
+        this.masterGain.gain.setValueAtTime(this.masterGain.gain.value, now);
+        this.masterGain.gain.linearRampToValueAtTime(enabled ? 0.75 : 0.0, now + 0.15);
+      }
+      if (!enabled) {
+        this.stopActiveBreath();
+        this.stopRetentionHold();
+        this.stopAmbient();
+      }
+    } catch {}
   }
 
   public isEnabled(): boolean {
     return this.enabled;
   }
 
-  public stopVoiceCue(): void {
-    try {
-      if (this.voiceAudioEl) {
-        this.voiceAudioEl.pause();
-        this.voiceAudioEl.currentTime = 0;
-      }
-    } catch {}
-  }
-
   /**
-   * Multi-texture oceanic pink noise buffer blending warm chest body
-   * with subtle airy ocean surf crispness.
+   * Multi-texture pink/oceanic noise buffer for smooth, click-free breathing synthesis
    */
   private getBreathNoiseBuffer(): any {
-    const ctx = this.getAudioContext();
-    if (!ctx) return null;
-    if (this.breathNoiseBuffer) return this.breathNoiseBuffer;
+    try {
+      const ctx = this.getAudioContext();
+      if (!ctx) return null;
+      if (this.breathNoiseBuffer) return this.breathNoiseBuffer;
 
-    const seconds = 8;
-    const bufferSize = ctx.sampleRate * seconds;
-    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
+      const seconds = 8;
+      const bufferSize = ctx.sampleRate * seconds;
+      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
 
-    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
-    for (let i = 0; i < bufferSize; i++) {
-      const white = Math.random() * 2 - 1;
-      b0 = 0.99886 * b0 + white * 0.0555179;
-      b1 = 0.99332 * b1 + white * 0.0750759;
-      b2 = 0.96900 * b2 + white * 0.1538520;
-      b3 = 0.86650 * b3 + white * 0.3104856;
-      b4 = 0.55000 * b4 + white * 0.5329522;
-      b5 = -0.7616 * b5 - white * 0.0168980;
-      const pink = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.055;
-      b6 = white * 0.115926;
+      let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+      for (let i = 0; i < bufferSize; i++) {
+        const white = Math.random() * 2 - 1;
+        b0 = 0.99886 * b0 + white * 0.0555179;
+        b1 = 0.99332 * b1 + white * 0.0750759;
+        b2 = 0.96900 * b2 + white * 0.1538520;
+        b3 = 0.86650 * b3 + white * 0.3104856;
+        b4 = 0.55000 * b4 + white * 0.5329522;
+        b5 = -0.7616 * b5 - white * 0.0168980;
+        const pink = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.055;
+        b6 = white * 0.115926;
 
-      // Soft oceanic breath texture
-      data[i] = pink * 0.82 + white * 0.015;
+        data[i] = pink * 0.82 + white * 0.014;
+      }
+
+      this.breathNoiseBuffer = buffer;
+      return buffer;
+    } catch {
+      return null;
     }
-
-    this.breathNoiseBuffer = buffer;
-    return buffer;
   }
 
   public stopActiveBreath(): void {
-    if (!this.ctx) return;
     try {
+      if (!this.ctx) return;
       const now = this.ctx.currentTime;
       if (this.activeBreathGain) {
         this.activeBreathGain.gain.cancelScheduledValues(now);
@@ -199,19 +138,78 @@ class BreathAudioEngine {
   }
 
   /**
-   * 1. Oceanic Inhale Wave (Вдих ~1.8s):
-   * - Band-pass filtered pink noise sweeping 180 Hz -> 500 Hz (Q = 1.6)
-   * - Warm chest-depth lowshelf (~120 Hz) + gentle volume swell
+   * Helper to synthesize harmonic chimes / bowls safely
+   */
+  private playHarmonicTone(
+    frequencies: number[],
+    weights: number[],
+    duration: number,
+    delaySeconds: number = 0
+  ): void {
+    try {
+      if (!this.enabled) return;
+      const ctx = this.getAudioContext();
+      if (!ctx) return;
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+
+      const startTime = ctx.currentTime + delaySeconds;
+      frequencies.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, startTime);
+
+        const peak = weights[idx] ?? 0.05;
+        gain.gain.setValueAtTime(0.0001, startTime);
+        gain.gain.linearRampToValueAtTime(peak, startTime + 0.045);
+        gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+        osc.connect(gain);
+        gain.connect(this.masterGain || ctx.destination);
+
+        osc.start(startTime);
+        osc.stop(startTime + duration + 0.05);
+      });
+    } catch {}
+  }
+
+  /**
+   * 1. Round Announcement via Harmonic Tibetan Bowl Gongs (432 Hz):
+   * - Round 1: 1 deep strike
+   * - Round 2: 2 consecutive strikes
+   * - Round 3+: 3+ consecutive strikes
+   */
+  public playRoundAnnouncement(roundNumber: number): void {
+    try {
+      if (!this.enabled) return;
+      const count = Math.max(1, Math.min(5, roundNumber));
+      for (let i = 0; i < count; i++) {
+        this.playHarmonicTone(
+          [216, 432, 864],
+          [0.075, 0.11, 0.032],
+          2.6,
+          i * 0.44
+        );
+      }
+    } catch {}
+  }
+
+  /**
+   * 2a. Paced Inhale (~1.8s):
+   * Band-pass filtered air/ocean swell sweeping smoothly upward 160 Hz -> 480 Hz
+   * with natural volume crescendo.
    */
   public playInhale(durationSeconds: number = 1.8): void {
-    if (!this.enabled) return;
-    const ctx = this.getAudioContext();
-    if (!ctx) return;
-    if (ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
-    }
-
     try {
+      if (!this.enabled) return;
+      const ctx = this.getAudioContext();
+      if (!ctx) return;
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+
       this.stopActiveBreath();
 
       const buffer = this.getBreathNoiseBuffer();
@@ -222,23 +220,23 @@ class BreathAudioEngine {
       source.buffer = buffer;
       source.loop = true;
 
-      // Band-pass oceanic wave sweep (180 Hz -> 500 Hz, Q = 1.6)
+      // Band-pass sweep 160 Hz -> 480 Hz (Q = 1.6)
       const bandPass = ctx.createBiquadFilter();
       bandPass.type = 'bandpass';
       bandPass.Q.setValueAtTime(1.6, now);
-      bandPass.frequency.setValueAtTime(180, now);
-      bandPass.frequency.exponentialRampToValueAtTime(500, now + durationSeconds);
+      bandPass.frequency.setValueAtTime(160, now);
+      bandPass.frequency.exponentialRampToValueAtTime(480, now + durationSeconds);
 
-      // Warm low-frequency depth (~120 Hz)
+      // Warm chest-depth lowshelf (~120 Hz)
       const warmthShelf = ctx.createBiquadFilter();
       warmthShelf.type = 'lowshelf';
       warmthShelf.frequency.setValueAtTime(120, now);
-      warmthShelf.gain.setValueAtTime(5.5, now);
+      warmthShelf.gain.setValueAtTime(5.0, now);
 
-      // Gentle volume swell reaching peak near top of inhale
+      // Natural crescendo peaking near end of inhale
       const gain = ctx.createGain();
       gain.gain.setValueAtTime(0.002, now);
-      gain.gain.exponentialRampToValueAtTime(0.105, now + durationSeconds * 0.78);
+      gain.gain.exponentialRampToValueAtTime(0.105, now + durationSeconds * 0.8);
       gain.gain.linearRampToValueAtTime(0.001, now + durationSeconds);
 
       source.connect(bandPass);
@@ -255,19 +253,18 @@ class BreathAudioEngine {
   }
 
   /**
-   * 2. Relaxing Exhale Wave Release (Видих ~1.4s):
-   * - Band-pass filter falling 420 Hz -> 120 Hz
-   * - Natural decrescendo sigh without tension
+   * 2b. Paced Exhale (~1.4s):
+   * Gentle warm falling release sweeping 400 Hz -> 110 Hz with soft volume fade.
    */
   public playExhale(durationSeconds: number = 1.4): void {
-    if (!this.enabled) return;
-    const ctx = this.getAudioContext();
-    if (!ctx) return;
-    if (ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
-    }
-
     try {
+      if (!this.enabled) return;
+      const ctx = this.getAudioContext();
+      if (!ctx) return;
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+
       this.stopActiveBreath();
 
       const buffer = this.getBreathNoiseBuffer();
@@ -278,21 +275,20 @@ class BreathAudioEngine {
       source.buffer = buffer;
       source.loop = true;
 
-      // Falling wave sigh (420 Hz -> 120 Hz)
+      // Falling airway filter sweep 400 Hz -> 110 Hz
       const bandPass = ctx.createBiquadFilter();
       bandPass.type = 'bandpass';
       bandPass.Q.setValueAtTime(1.4, now);
-      bandPass.frequency.setValueAtTime(420, now);
-      bandPass.frequency.exponentialRampToValueAtTime(120, now + durationSeconds);
+      bandPass.frequency.setValueAtTime(400, now);
+      bandPass.frequency.exponentialRampToValueAtTime(110, now + durationSeconds);
 
       const warmthShelf = ctx.createBiquadFilter();
       warmthShelf.type = 'lowshelf';
       warmthShelf.frequency.setValueAtTime(120, now);
       warmthShelf.gain.setValueAtTime(4.5, now);
 
-      // Soft sigh release with natural decrescendo
       const gain = ctx.createGain();
-      const attackDur = Math.min(0.16, durationSeconds * 0.12);
+      const attackDur = Math.min(0.15, durationSeconds * 0.12);
       gain.gain.setValueAtTime(0.002, now);
       gain.gain.linearRampToValueAtTime(0.095, now + attackDur);
       gain.gain.exponentialRampToValueAtTime(0.001, now + durationSeconds);
@@ -311,93 +307,61 @@ class BreathAudioEngine {
   }
 
   /**
-   * Play pre-recorded natural voice MP3 if present in assets/audio/voice/,
-   * otherwise fall back smoothly to a warm 432 Hz singing bowl chime.
+   * 3a. Breath #29 Shimmer:
+   * Ethereal harmonic shimmer behind the inhale signalling 1 breath remaining
    */
-  public playMilestoneCue(cueId: WimHofVoiceCueId): void {
-    if (!this.enabled) return;
-
-    const triggerFallbackChime = () => {
-      switch (cueId) {
-        case 'approach_start':
-          this.playHarmonicTone([216, 432, 648], [0.06, 0.08, 0.03], 2.8);
-          break;
-        case 'last_10':
-          this.playHarmonicTone([432, 648], [0.075, 0.03], 2.4);
-          break;
-        case 'hold_breath':
-          this.playDoubleChime();
-          break;
-        case 'recovery_hold':
-          this.playRecoveryStartChime();
-          break;
-        case 'exhale_relax':
-          this.playRecoveryEndChime();
-          break;
-      }
-    };
-
-    if (
-      Platform.OS === 'web' &&
-      this.voiceAudioEl &&
-      this.cueAvailability[cueId] === true
-    ) {
-      try {
-        this.voiceAudioEl.src = VOICE_CUE_PATHS[cueId];
-        this.voiceAudioEl.volume = 0.75;
-        this.voiceAudioEl.currentTime = 0;
-        const playPromise = this.voiceAudioEl.play();
-        if (playPromise && typeof playPromise.catch === 'function') {
-          playPromise.catch(() => {
-            triggerFallbackChime();
-          });
-        }
-        return;
-      } catch {
-        triggerFallbackChime();
-        return;
-      }
-    }
-
-    triggerFallbackChime();
+  public playBreath29Shimmer(): void {
+    try {
+      this.playHarmonicTone([648, 864, 1296], [0.032, 0.025, 0.015], 1.8, 0.15);
+    } catch {}
   }
 
   /**
-   * 3. Ambient Space Drone During Retention (Затримка 1–5 хв):
-   * - Warm low-pass filtered binaural chord at 432 Hz and 108 Hz at -25% volume
+   * 3b. Breath #30 Final Retention Cue:
+   * Bright, crystalline double chime / koshi bell tone right as exhale finishes
+   */
+  public playKoshiDoubleChime(): void {
+    try {
+      this.playHarmonicTone([864, 1296, 1728], [0.075, 0.045, 0.02], 2.4, 0);
+      this.playHarmonicTone([1056, 1584, 2112], [0.085, 0.05, 0.022], 2.8, 0.22);
+    } catch {}
+  }
+
+  /**
+   * 4. Breath Retention Atmosphere (1–5 min):
+   * Complete silence for breath sounds, ultra-subtle warm 432 Hz theta binaural pad (-25% volume)
    */
   public startRetentionHold(): void {
-    this.stopActiveBreath();
-    if (!this.enabled) return;
-
-    const ctx = this.getAudioContext();
-    if (!ctx) return;
-    if (ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
-    }
-
-    if (this.isRetentionPlaying) return;
     try {
+      this.stopActiveBreath();
+      if (!this.enabled) return;
+
+      const ctx = this.getAudioContext();
+      if (!ctx) return;
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+
+      if (this.isRetentionPlaying) return;
       this.stopRetentionHold();
 
       const now = ctx.currentTime;
       this.retentionGain = ctx.createGain();
-      // Calibrated -25% gentle space drone level
+      // Calibrated ultra-subtle theta pad at -25% master level
       this.retentionGain.gain.setValueAtTime(0.0001, now);
-      this.retentionGain.gain.linearRampToValueAtTime(0.032, now + 2.6);
+      this.retentionGain.gain.linearRampToValueAtTime(0.03, now + 2.5);
 
       this.retentionFilter = ctx.createBiquadFilter();
       this.retentionFilter.type = 'lowpass';
       this.retentionFilter.frequency.setValueAtTime(520, now);
 
-      // Binaural space chord at 108 Hz (warmth) & 432 Hz (celestial resonance)
-      // Slight 4 Hz theta binaural shimmer (108+112 Hz, 432+436 Hz)
+      // Warm 432 Hz theta binaural pad (6 Hz beat: 108/114 Hz & 432/438 Hz)
       const chordSpecs: { freq: number; weight: number; pan: number }[] = [
-        { freq: 108, weight: 0.48, pan: -0.35 },
-        { freq: 112, weight: 0.36, pan: 0.35 },
-        { freq: 216, weight: 0.24, pan: 0 },
+        { freq: 108, weight: 0.45, pan: -0.35 },
+        { freq: 114, weight: 0.35, pan: 0.35 },
+        { freq: 216, weight: 0.22, pan: 0 },
         { freq: 432, weight: 0.16, pan: -0.4 },
-        { freq: 436, weight: 0.12, pan: 0.4 },
+        { freq: 438, weight: 0.12, pan: 0.4 },
       ];
 
       this.retentionOscillators = chordSpecs.map(({ freq, weight, pan }) => {
@@ -429,13 +393,13 @@ class BreathAudioEngine {
   }
 
   public stopRetentionHold(): void {
-    if (!this.isRetentionPlaying || !this.ctx) return;
     try {
+      if (!this.isRetentionPlaying || !this.ctx) return;
       const now = this.ctx.currentTime;
       if (this.retentionGain) {
         this.retentionGain.gain.cancelScheduledValues(now);
         this.retentionGain.gain.setValueAtTime(this.retentionGain.gain.value, now);
-        this.retentionGain.gain.linearRampToValueAtTime(0.0001, now + 0.65);
+        this.retentionGain.gain.linearRampToValueAtTime(0.0001, now + 0.6);
       }
 
       const oldOscs = [...this.retentionOscillators];
@@ -451,80 +415,53 @@ class BreathAudioEngine {
             osc?.disconnect();
           } catch {}
         });
-      }, 700);
+      }, 650);
     } catch {
       this.isRetentionPlaying = false;
     }
   }
 
   /**
-   * Shared harmonic 432 Hz / 528 Hz singing bowl synthesizer
+   * 5a. Recovery Breath Signal:
+   * Clear, resonant singing bowl strike (528 Hz transformation frequency)
    */
-  private playHarmonicTone(
-    frequencies: number[],
-    weights: number[],
-    duration: number,
-    delaySeconds: number = 0
-  ): void {
-    if (!this.enabled) return;
-    const ctx = this.getAudioContext();
-    if (!ctx) return;
-    if (ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
-    }
-
+  public playRecovery528Bowl(): void {
     try {
-      const startTime = ctx.currentTime + delaySeconds;
-      frequencies.forEach((freq, idx) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, startTime);
-
-        const peak = weights[idx] ?? 0.05;
-        gain.gain.setValueAtTime(0.0001, startTime);
-        gain.gain.linearRampToValueAtTime(peak, startTime + 0.06);
-        gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
-
-        osc.connect(gain);
-        gain.connect(this.masterGain || ctx.destination);
-
-        osc.start(startTime);
-        osc.stop(startTime + duration + 0.05);
-      });
+      this.playHarmonicTone([264, 528, 1056], [0.085, 0.135, 0.045], 4.0);
     } catch {}
   }
 
-  public playDoubleChime(): void {
-    this.playHarmonicTone([432, 864], [0.095, 0.035], 2.4, 0);
-    this.playHarmonicTone([528, 1056], [0.105, 0.04], 2.8, 0.28);
-  }
-
-  public playRecoveryStartChime(): void {
-    this.playHarmonicTone([216, 432, 864], [0.08, 0.125, 0.04], 3.8);
-  }
-
-  public playRecoveryEndChime(): void {
-    this.playHarmonicTone([216, 432, 648], [0.07, 0.085, 0.025], 3.2);
+  /**
+   * 5b. End of 15-Second Recovery Hold:
+   * Gentle descending triad chime (648 Hz -> 528 Hz -> 432 Hz) signaling release & relax
+   */
+  public playDescendingTriadChime(): void {
+    try {
+      this.playHarmonicTone([648, 1296], [0.075, 0.025], 2.2, 0.0);
+      this.playHarmonicTone([528, 1056], [0.08, 0.025], 2.4, 0.24);
+      this.playHarmonicTone([432, 864], [0.09, 0.03], 3.0, 0.48);
+    } catch {}
   }
 
   public playHoldTransitionChime(): void {
-    this.playHarmonicTone([432, 648], [0.07, 0.025], 2.4);
+    try {
+      this.playHarmonicTone([432, 648], [0.07, 0.025], 2.4);
+    } catch {}
   }
 
   // --- Background stillness pad for standard sessions ---
 
   public startAmbient(volume: number = 0.20): void {
-    if (!this.enabled) return;
-    const ctx = this.getAudioContext();
-    if (!ctx) return;
-
-    if (this.isAmbientPlaying) {
-      this.setAmbientVolume(volume);
-      return;
-    }
-
     try {
+      if (!this.enabled) return;
+      const ctx = this.getAudioContext();
+      if (!ctx) return;
+
+      if (this.isAmbientPlaying) {
+        this.setAmbientVolume(volume);
+        return;
+      }
+
       this.stopAmbient();
       const now = ctx.currentTime;
 
@@ -566,9 +503,9 @@ class BreathAudioEngine {
   }
 
   public setAmbientVolume(volume: number): void {
-    const ctx = this.getAudioContext();
-    if (!ctx || !this.ambientGain) return;
     try {
+      const ctx = this.getAudioContext();
+      if (!ctx || !this.ambientGain) return;
       this.ambientGain.gain.setValueAtTime(Math.max(0, Math.min(1, volume * 0.75)), ctx.currentTime);
     } catch {}
   }

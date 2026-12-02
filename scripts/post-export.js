@@ -23,6 +23,20 @@ if (fs.existsSync(faviconSvgSrc)) {
   console.log('Copied custom SVG favicon to dist/favicon.svg');
 }
 
+// 1c. Copy optional voice cues from assets/audio/voice/ into dist/assets/audio/voice/
+const voiceSrcDir = path.join(__dirname, '..', 'assets', 'audio', 'voice');
+const voiceDestDir = path.join(distDir, 'assets', 'audio', 'voice');
+if (fs.existsSync(voiceSrcDir)) {
+  const mp3Files = fs.readdirSync(voiceSrcDir).filter((f) => f.endsWith('.mp3'));
+  if (mp3Files.length > 0) {
+    fs.mkdirSync(voiceDestDir, { recursive: true });
+    mp3Files.forEach((file) => {
+      fs.copyFileSync(path.join(voiceSrcDir, file), path.join(voiceDestDir, file));
+    });
+    console.log(`Copied ${mp3Files.length} voice cue MP3(s) to dist/assets/audio/voice/`);
+  }
+}
+
 // 2. Fix dist/index.html paths & PWA viewport
 if (fs.existsSync(indexPath)) {
   let html = fs.readFileSync(indexPath, 'utf8');

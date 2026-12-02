@@ -425,10 +425,12 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
                 {breathSubPhase === 'inhale' ? 'Глибокий вдих' : 'Видих'}
               </Text>
               <Text style={styles.hudInstruction}>
-                {breathSubPhase === 'inhale'
-                  ? breathCount === TOTAL_BREATHS_PER_ROUND
-                    ? 'Останній вдих перед затримкою'
-                    : 'Наповніть легені'
+                {breathCount === TOTAL_BREATHS_PER_ROUND
+                  ? 'Останній глибокий вдих і видих'
+                  : breathCount >= 20
+                  ? 'Ще 10 глибоких вдихів'
+                  : breathSubPhase === 'inhale'
+                  ? 'Наповніть легені'
                   : 'Відпустіть повітря'}
               </Text>
             </>
@@ -446,7 +448,7 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
                 Затримка
               </Text>
               <Text style={styles.hudInstruction}>
-                Розслабте тіло та розум
+                Затримайте дихання. Розслабте тіло
               </Text>
             </>
           )}
@@ -476,7 +478,7 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
                 )}
               </Text>
               <Text style={[styles.hudSubPhaseLabel, { color: accent }]}>
-                Спокійний видих • Підхід {currentRound} із {totalRounds}
+                Видихніть. Відпочиньте • Підхід {currentRound} із {totalRounds}
               </Text>
               <Text style={styles.hudInstruction}>
                 Наступний раунд через {restSecondsLeft}с
@@ -844,6 +846,9 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: NATURE_THEME.colors.textPrimary,
     fontVariant: ['tabular-nums'],
+    textShadowColor: 'rgba(59, 130, 246, 0.45)',
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 14,
     lineHeight: 46,
     letterSpacing: -0.5,
   },

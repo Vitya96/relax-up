@@ -161,8 +161,8 @@ export function useWimHofEngine() {
 
     safeHaptic.phaseChange('inhale', true);
 
-    // Clear pure singing bowl chime at the moment of recovery inhale
-    breathAudioEngine.playRecoveryStartChime();
+    // Clear voice cue or pure 432 Hz singing bowl chime at the moment of recovery inhale
+    breathAudioEngine.playMilestoneCue('recovery_hold');
 
     cancelAnimation(breathScale);
     cancelAnimation(phaseProgress);
@@ -191,8 +191,8 @@ export function useWimHofEngine() {
           clearAllTimers();
           safeHaptic.completed(true);
 
-          // Soft fading chime at 0s signalling "Спокійний видих"
-          breathAudioEngine.playRecoveryEndChime();
+          // Soft fading cue / 432 Hz chime at 0s signalling "Видихніть. Відпочиньте."
+          breathAudioEngine.playMilestoneCue('exhale_relax');
 
           breathScale.set(
             withTiming(1.0, {
@@ -336,13 +336,17 @@ export function useWimHofEngine() {
         counterScale.set(1.14);
         counterScale.set(withSpring(1.0, { damping: 14, stiffness: 180 }));
 
-        // Realistic human inhale sound (200 -> 650 Hz + 120 Hz warmth over 1.8s)
+        // Oceanic rising wave inhale (180 -> 500 Hz, Q = 1.6 over 1.8s)
         breathAudioEngine.playInhale(INHALE_DURATION_MS / 1000);
         safeHaptic.phaseChange('inhale', true);
 
-        // On breath #30, trigger double harmonic chime signalling last breath before retention
-        if (isLastBreath) {
-          breathAudioEngine.playDoubleChime();
+        // Key milestone voice cues (fallback smoothly to 432 Hz singing bowl chimes)
+        if (count === 1) {
+          breathAudioEngine.playMilestoneCue('approach_start');
+        } else if (count === 20) {
+          breathAudioEngine.playMilestoneCue('last_10');
+        } else if (isLastBreath) {
+          breathAudioEngine.playMilestoneCue('hold_breath');
         }
 
         breathScale.set(
@@ -442,6 +446,7 @@ export function useWimHofEngine() {
     clearAllTimers();
     breathAudioEngine.stopActiveBreath();
     breathAudioEngine.stopRetentionHold();
+    breathAudioEngine.stopVoiceCue();
     safeHaptic.selection(true);
 
     isPlayingRef.current = false;
@@ -495,6 +500,7 @@ export function useWimHofEngine() {
       if (isPlayingRef.current) {
         clearAllTimers();
         breathAudioEngine.stopActiveBreath();
+        breathAudioEngine.stopVoiceCue();
         isPlayingRef.current = false;
         setIsPlaying(false);
         cancelAnimation(breathScale);
@@ -509,7 +515,7 @@ export function useWimHofEngine() {
       stopRetention();
     } else if (phaseRef.current === 'recovery') {
       clearAllTimers();
-      breathAudioEngine.playRecoveryEndChime();
+      breathAudioEngine.playMilestoneCue('exhale_relax');
       safeHaptic.completed(true);
       if (currentRoundRef.current >= totalRoundsRef.current) {
         phaseRef.current = 'sessionComplete';
@@ -571,6 +577,7 @@ export function useWimHofEngine() {
       clearAllTimers();
       breathAudioEngine.stopActiveBreath();
       breathAudioEngine.stopRetentionHold();
+      breathAudioEngine.stopVoiceCue();
     };
   }, [clearAllTimers]);
 

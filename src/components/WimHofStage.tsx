@@ -422,10 +422,14 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
                 </Text>
               </Animated.View>
               <Text style={[styles.hudSubPhaseLabel, { color: accent }]}>
-                {breathSubPhase === 'inhale' ? 'Глибокий вдих' : 'Вільний видих'}
+                {breathSubPhase === 'inhale' ? 'Глибокий вдих' : 'Видих'}
               </Text>
               <Text style={styles.hudInstruction}>
-                {breathSubPhase === 'inhale' ? 'Наповніть легені' : 'Відпустіть повітря'}
+                {breathSubPhase === 'inhale'
+                  ? breathCount === TOTAL_BREATHS_PER_ROUND
+                    ? 'Останній вдих перед затримкою'
+                    : 'Наповніть легені'
+                  : 'Відпустіть повітря'}
               </Text>
             </>
           )}
@@ -472,7 +476,7 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
                 )}
               </Text>
               <Text style={[styles.hudSubPhaseLabel, { color: accent }]}>
-                Підхід {currentRound} із {totalRounds}
+                Спокійний видих • Підхід {currentRound} із {totalRounds}
               </Text>
               <Text style={styles.hudInstruction}>
                 Наступний раунд через {restSecondsLeft}с
@@ -571,7 +575,7 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
             <View style={styles.cardTitleWrap}>
               <Text style={styles.cardTechniqueTitle}>Метод Віма Хофа (Wim Hof)</Text>
               <Text style={[styles.cardTagline, { color: accent }]}>
-                {phase === 'hyperventilation' && '30 глибоких вдихів та вільних видихів із голосовим супроводом'}
+                {phase === 'hyperventilation' && '30 глибоких вдихів та природних м’яких видихів'}
                 {phase === 'retention' && 'Спокійна затримка на видиху під гармонійну чашу'}
                 {phase === 'recovery' && 'Повний вдих та утримання повітря 15 секунд'}
                 {phase === 'roundSummary' && 'М’який перепочинок перед наступним раундом'}

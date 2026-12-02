@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useRef } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import {
   StyleSheet,
   View,
@@ -20,43 +20,27 @@ import { useSoundEngine } from './src/hooks/useSoundEngine';
 import { AbstractCanvas } from './src/components/AbstractCanvas';
 import { BreathingStage } from './src/components/BreathingStage';
 import { WimHofStage } from './src/components/WimHofStage';
-import { proceduralAudio } from './src/utils/proceduralAudio';
-import { voiceCues } from './src/utils/voiceCues';
+import { breathAudioEngine } from './src/utils/breathAudioEngine';
 import { safeHaptic } from './src/utils/haptics';
 
 export default function App() {
   const [pattern, setPattern] = useState<BreathingPattern>(DEFAULT_PATTERN);
-  const patternRef = useRef<BreathingPattern>(DEFAULT_PATTERN);
 
-  useEffect(() => {
-    patternRef.current = pattern;
-  }, [pattern]);
-
-  const hasSpokenStandardIntroRef = useRef<boolean>(false);
-
-  // Sound & Voice Engine
+  // Sound Engine (human breath acoustics & harmonic chimes)
   const {
+    soundEnabled,
     ambientEnabled,
-    voiceEnabled,
+    toggleSound,
     toggleAmbient,
-    toggleVoice,
     playPhaseAudio,
     syncAmbientPlayback,
   } = useSoundEngine();
 
-  // Phase change callback for standard techniques: haptics, organic breath sound, & 1st cycle voice intro
+  // Phase change callback for standard techniques: haptics & synchronized human breath audio
   const handlePhaseChange = useCallback(
     (phase: BreathPhase, duration: number) => {
       safeHaptic.phaseChange(phase, true);
       playPhaseAudio(phase, duration);
-
-      if (phase === 'inhale' && !hasSpokenStandardIntroRef.current) {
-        hasSpokenStandardIntroRef.current = true;
-        const hasHold = patternRef.current.phases.some(
-          (p) => p.phase === 'holdIn' || p.phase === 'holdOut'
-        );
-        voiceCues.speakStandardCycleIntro(hasHold);
-      }
     },
     [playPhaseAudio]
   );
@@ -64,8 +48,8 @@ export default function App() {
   // Session completion callback
   const handleSessionComplete = useCallback(() => {
     safeHaptic.completed(true);
+    breathAudioEngine.stopActiveBreath();
     syncAmbientPlayback(false);
-    voiceCues.stop();
   }, [syncAmbientPlayback]);
 
   // Breathing Engine (for standard patterns: Box, 4-7-8, 4-6)
@@ -96,38 +80,33 @@ export default function App() {
     }
   }, [isActive, pattern.id, syncAmbientPlayback]);
 
-  // Reset intro flag when session resets or pauses
   const handleResetStandard = useCallback(() => {
-    hasSpokenStandardIntroRef.current = false;
-    voiceCues.stop();
+    breathAudioEngine.stopActiveBreath();
     resetSession();
   }, [resetSession]);
 
   const handleToggleStandardPlay = useCallback(async () => {
-    await proceduralAudio.unlockAudio();
+    await breathAudioEngine.unlockAudio();
     if (isActive) {
-      voiceCues.stop();
-    } else if (cycleCount === 0) {
-      hasSpokenStandardIntroRef.current = false;
+      breathAudioEngine.stopActiveBreath();
     }
     togglePlayPause();
-  }, [cycleCount, isActive, togglePlayPause]);
+  }, [isActive, togglePlayPause]);
 
   // Handle technique selection
   const handleSelectTechnique = useCallback(
     (newPattern: BreathingPattern) => {
-      hasSpokenStandardIntroRef.current = false;
-      voiceCues.stop();
-      proceduralAudio.stopRetentionDrone();
+      breathAudioEngine.stopActiveBreath();
+      breathAudioEngine.stopRetentionHold();
       setPattern(newPattern);
       selectPattern(newPattern);
     },
     [selectPattern]
   );
 
-  // Unlock audio & speech on any first user touch (iOS Safari requirement)
+  // Unlock AudioContext on first user interaction (iOS Safari safe)
   const handleTouchUnlock = useCallback(() => {
-    proceduralAudio.unlockAudio();
+    breathAudioEngine.unlockAudio();
   }, []);
 
   // Configure iOS Safari PWA standalone fullscreen tags on Web
@@ -173,7 +152,7 @@ export default function App() {
           />
 
           <SafeAreaView style={styles.safeArea}>
-            {/* Top Bar: Brand & Voice Guidance Toggle */}
+            {/* Top Bar: Brand & Audio Toggle */}
             <View style={styles.topHeader}>
               <View>
                 <Text style={styles.brandTitle}>RELAXUP</Text>
@@ -182,28 +161,28 @@ export default function App() {
 
               <TouchableOpacity
                 activeOpacity={0.78}
-                onPress={toggleVoice}
+                onPress={toggleSound}
                 style={[
                   styles.topBadge,
-                  voiceEnabled && {
+                  soundEnabled && {
                     borderColor: pattern.theme.accent,
                     backgroundColor: 'rgba(255, 255, 255, 0.88)',
                   },
                 ]}
-                accessibilityLabel={voiceEnabled ? 'Вимкнути голос' : 'Увімкнути голос'}
+                accessibilityLabel={soundEnabled ? 'Вимкнути звук' : 'Увімкнути звук'}
               >
                 <Ionicons
-                  name={voiceEnabled ? 'volume-high-outline' : 'volume-mute-outline'}
+                  name={soundEnabled ? 'volume-high-outline' : 'volume-mute-outline'}
                   size={15}
-                  color={voiceEnabled ? pattern.theme.accent : NATURE_THEME.colors.textMuted}
+                  color={soundEnabled ? pattern.theme.accent : NATURE_THEME.colors.textMuted}
                 />
                 <Text
                   style={[
                     styles.topBadgeText,
-                    voiceEnabled && { color: NATURE_THEME.colors.textPrimary },
+                    soundEnabled && { color: NATURE_THEME.colors.textPrimary },
                   ]}
                 >
-                  {voiceEnabled ? 'Голос: Увімк' : 'Голос: Вимк'}
+                  {soundEnabled ? 'Звук: Увімк' : 'Звук: Вимк'}
                 </Text>
               </TouchableOpacity>
             </View>

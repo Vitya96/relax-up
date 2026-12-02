@@ -37,55 +37,65 @@ export const AbstractCanvas: React.FC<AbstractCanvasProps> = ({
 
   useEffect(() => {
     // 1. Organic breath pulsation
-    breathCycle.value = withRepeat(
-      withSequence(
-        withTiming(1.18, { duration: 4200, easing: Easing.inOut(Easing.sin) }),
-        withTiming(0.94, { duration: 4600, easing: Easing.inOut(Easing.sin) })
-      ),
-      -1,
-      true
+    breathCycle.set(
+      withRepeat(
+        withSequence(
+          withTiming(1.18, { duration: 4200, easing: Easing.inOut(Easing.sin) }),
+          withTiming(0.94, { duration: 4600, easing: Easing.inOut(Easing.sin) })
+        ),
+        -1,
+        true
+      )
     );
 
     // 2. Gentle vertical spore drift
-    driftY.value = withRepeat(
-      withSequence(
-        withTiming(-22, { duration: 6000, easing: Easing.inOut(Easing.sin) }),
-        withTiming(12, { duration: 6000, easing: Easing.inOut(Easing.sin) })
-      ),
-      -1,
-      true
+    driftY.set(
+      withRepeat(
+        withSequence(
+          withTiming(-22, { duration: 6000, easing: Easing.inOut(Easing.sin) }),
+          withTiming(12, { duration: 6000, easing: Easing.inOut(Easing.sin) })
+        ),
+        -1,
+        true
+      )
     );
 
     // 3. Gentle horizontal sway
-    driftX.value = withRepeat(
-      withSequence(
-        withTiming(15, { duration: 7500, easing: Easing.inOut(Easing.quad) }),
-        withTiming(-15, { duration: 7500, easing: Easing.inOut(Easing.quad) })
-      ),
-      -1,
-      true
+    driftX.set(
+      withRepeat(
+        withSequence(
+          withTiming(15, { duration: 7500, easing: Easing.inOut(Easing.quad) }),
+          withTiming(-15, { duration: 7500, easing: Easing.inOut(Easing.quad) })
+        ),
+        -1,
+        true
+      )
     );
 
     // 4. Ripple wave expansion
-    rippleScale.value = withRepeat(
-      withSequence(
-        withTiming(1.2, { duration: 5000, easing: Easing.inOut(Easing.quad) }),
-        withTiming(0.92, { duration: 5000, easing: Easing.inOut(Easing.quad) })
-      ),
-      -1,
-      true
+    rippleScale.set(
+      withRepeat(
+        withSequence(
+          withTiming(1.2, { duration: 5000, easing: Easing.inOut(Easing.quad) }),
+          withTiming(0.92, { duration: 5000, easing: Easing.inOut(Easing.quad) })
+        ),
+        -1,
+        true
+      )
     );
 
     // 5. Spores glowing pulsation
-    sporeOpacity.value = withRepeat(
-      withSequence(
-        withTiming(0.85, { duration: 3000, easing: Easing.inOut(Easing.sin) }),
-        withTiming(0.3, { duration: 3000, easing: Easing.inOut(Easing.sin) })
-      ),
-      -1,
-      true
+    sporeOpacity.set(
+      withRepeat(
+        withSequence(
+          withTiming(0.85, { duration: 3000, easing: Easing.inOut(Easing.sin) }),
+          withTiming(0.3, { duration: 3000, easing: Easing.inOut(Easing.sin) })
+        ),
+        -1,
+        true
+      )
     );
-  }, []);
+  }, [breathCycle, driftX, driftY, rippleScale, sporeOpacity]);
 
   const animatedHaloStyle = useAnimatedStyle(() => ({
     transform: [{ scale: breathCycle.value }],

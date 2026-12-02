@@ -17,6 +17,8 @@ import Svg, {
   Defs,
   LinearGradient as SvgLinearGradient,
   Stop,
+  Polygon,
+  Rect,
 } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -246,7 +248,7 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
 
         {/* Synchronized Phase Text & Countdown HUD (Deep Slate for High Contrast) */}
         <Animated.View style={[styles.hudContainer, animatedTextStyle]} pointerEvents="none">
-          {isActive ? (
+          {isActive && currentPhaseConfig ? (
             <>
               <Text style={[styles.phaseTitle, { color: accent }]}>
                 {currentPhaseConfig.label}
@@ -301,12 +303,16 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
           ]}
           accessibilityLabel={isActive ? 'Пауза' : 'Почати дихання'}
         >
-          <Ionicons
-            name={isActive ? 'pause' : 'play'}
-            size={34}
-            color="#FFFFFF"
-            style={isActive ? undefined : styles.playIconShift}
-          />
+          <Svg width={34} height={34} viewBox="0 0 36 36">
+            {isActive ? (
+              <>
+                <Rect x="9" y="7" width="5.5" height="22" rx="2" fill="#FFFFFF" />
+                <Rect x="21.5" y="7" width="5.5" height="22" rx="2" fill="#FFFFFF" />
+              </>
+            ) : (
+              <Polygon points="12,7 28,18 12,29" fill="#FFFFFF" />
+            )}
+          </Svg>
         </TouchableOpacity>
 
         {/* Sound Ambience Toggle Button */}

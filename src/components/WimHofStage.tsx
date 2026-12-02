@@ -33,8 +33,7 @@ import {
 } from '../hooks/useWimHofEngine';
 
 const { width, height } = Dimensions.get('window');
-// Responsive orb sizing tuned for mobile screens to avoid scrolling
-const ORB_SIZE = Math.min(width * 0.58, height * 0.28, 230);
+const ORB_SIZE = Math.min(width * 0.58, height * 0.28, 232);
 const STROKE_WIDTH = 5;
 const RADIUS = (ORB_SIZE - STROKE_WIDTH) / 2;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
@@ -50,8 +49,6 @@ function formatTime(seconds: number): string {
 interface WimHofStageProps {
   currentPattern: BreathingPattern;
   onSelectPattern: (p: BreathingPattern) => void;
-  ambientEnabled: boolean;
-  onToggleAmbient: () => void;
 }
 
 export const WimHofStage: React.FC<WimHofStageProps> = ({
@@ -76,6 +73,7 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
     phaseProgress,
     glowOpacity,
     starlightRotation,
+    counterScale,
     setTotalRounds,
     handleSelectRetentionTarget,
     stopRetention,
@@ -84,16 +82,15 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
     resetSession,
   } = useWimHofEngine();
 
-  // Ice & Celestial aesthetic palette
-  const accent = '#2563EB'; // Vibrant royal blue
-  const accentGlow = 'rgba(96, 165, 250, 0.75)';
+  const accent = currentPattern.theme.accent || '#2563EB';
+  const accentGlow = currentPattern.theme.accentGlow || 'rgba(96, 165, 250, 0.78)';
   const warmSunlight = '#E0B075';
   const warmGlow = 'rgba(224, 176, 117, 0.85)';
 
   // Expanding halo aura
   const auraStyle = useAnimatedStyle(() => ({
     transform: [{ scale: breathScale.value * 1.15 }],
-    opacity: glowOpacity.value * 0.75,
+    opacity: glowOpacity.value * 0.78,
   }));
 
   // Pulsing central orb
@@ -101,10 +98,15 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
     transform: [{ scale: breathScale.value }],
   }));
 
+  // Counter subtle spring animation
+  const counterAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: counterScale.value }],
+  }));
+
   // Celestial starlight rotation during retention
   const starlightStyle = useAnimatedStyle(() => ({
     transform: [{ rotate: `${starlightRotation.value}deg` }],
-    opacity: phase === 'retention' ? 0.9 : 0,
+    opacity: phase === 'retention' ? 0.92 : 0,
   }));
 
   // SVG circular progress stroke
@@ -123,13 +125,13 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
   };
 
   const cycleTotalRounds = () => {
-    if (phase !== 'idle' && !isPlaying) return;
+    if (phase !== 'idle') return;
     safeHaptic.selection(true);
     setTotalRounds((prev) => (prev % 5) + 1);
   };
 
-  // Determine whether master button shows Play or Pause
   const isCurrentlyRunning = isPlaying && phase === 'hyperventilation';
+  const canReset = phase !== 'idle' || roundHistory.length > 0;
 
   return (
     <View style={styles.container}>
@@ -150,7 +152,7 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
                 style={[
                   styles.techniquePill,
                   isSelected && {
-                    backgroundColor: 'rgba(255, 255, 255, 0.92)',
+                    backgroundColor: 'rgba(255, 255, 255, 0.94)',
                     borderColor: p.theme.accent,
                     shadowColor: p.theme.accent,
                     shadowOffset: { width: 0, height: 2 },
@@ -186,7 +188,7 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
         </ScrollView>
       </View>
 
-      {/* 2. Round Header & Phase Tagline */}
+      {/* 2. Round Header, Phase Indicator & Optional Reset */}
       <View style={styles.roundHeaderRow}>
         <TouchableOpacity
           activeOpacity={0.7}
@@ -202,29 +204,42 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
           )}
         </TouchableOpacity>
 
-        {/* Phase Badge */}
-        <View style={styles.phaseBadge}>
-          <Text style={[styles.phaseStatusText, { color: accent }]}>
-            {phase === 'idle' && 'Готовий до старту'}
-            {phase === 'hyperventilation' &&
-              (isPlaying
-                ? `Вдих / Видих (${breathCount}/30)`
-                : `Пауза (${breathCount}/30)`)}
-            {phase === 'retention' &&
-              (activeTarget > 0
-                ? `Затримка ${formatTime(activeTarget)}`
-                : 'Вільна затримка')}
-            {phase === 'recovery' && 'Відновлення (15с)'}
-            {phase === 'roundSummary' && `Перепочинок ${restSecondsLeft}с`}
-            {phase === 'sessionComplete' && 'Сесія завершена'}
-          </Text>
+        <View style={styles.rightHeaderGroup}>
+          {canReset && (
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={resetSession}
+              style={styles.miniResetChip}
+              accessibilityLabel="Скинути сесію"
+            >
+              <Ionicons name="refresh" size={12} color={NATURE_THEME.colors.textSecondary} />
+              <Text style={styles.miniResetText}>Спочатку</Text>
+            </TouchableOpacity>
+          )}
+
+          <View style={styles.phaseBadge}>
+            <Text style={[styles.phaseStatusText, { color: accent }]}>
+              {phase === 'idle' && 'Готовий до старту'}
+              {phase === 'hyperventilation' &&
+                (isPlaying
+                  ? `${breathCount} / ${TOTAL_BREATHS_PER_ROUND}`
+                  : `Пауза (${breathCount}/30)`)}
+              {phase === 'retention' &&
+                (activeTarget > 0
+                  ? `Затримка ${formatTime(activeTarget)}`
+                  : 'Вільна затримка')}
+              {phase === 'recovery' && 'Відновлення 15с'}
+              {phase === 'roundSummary' && `Перепочинок ${restSecondsLeft}с`}
+              {phase === 'sessionComplete' && 'Завершено'}
+            </Text>
+          </View>
         </View>
       </View>
 
-      {/* 3. Target Retention Selector Pills (Active before starting) */}
+      {/* 3. Target Retention Selector Pills right above the stage */}
       {phase === 'idle' && (
         <View style={styles.retentionSelectorContainer}>
-          <Text style={styles.retentionSelectorTitle}>Цільова затримка дихання:</Text>
+          <Text style={styles.retentionSelectorTitle}>Цільова затримка:</Text>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -242,7 +257,10 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
                   onPress={() => handleSelectRetentionTarget(opt.value)}
                   style={[
                     styles.retentionTargetPill,
-                    isSelected && styles.retentionTargetPillActive,
+                    isSelected && {
+                      backgroundColor: accent,
+                      borderColor: accent,
+                    },
                   ]}
                 >
                   <Text
@@ -262,7 +280,7 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
 
       {/* 4. Central Breathing Visualizer Orb */}
       <View style={styles.orbWrapper}>
-        {/* Hypnotic Pulsating Halo Aura */}
+        {/* Cosmic Pulsating Halo Aura */}
         <Animated.View
           style={[
             styles.haloAura,
@@ -276,21 +294,25 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
 
         {/* Rotating Starlight Shimmer for Phase 2 Retention */}
         <Animated.View style={[styles.starlightContainer, starlightStyle]}>
-          <Svg width={ORB_SIZE + 24} height={ORB_SIZE + 24} viewBox={`0 0 ${ORB_SIZE + 24} ${ORB_SIZE + 24}`}>
+          <Svg
+            width={ORB_SIZE + 26}
+            height={ORB_SIZE + 26}
+            viewBox={`0 0 ${ORB_SIZE + 26} ${ORB_SIZE + 26}`}
+          >
             <Circle
-              cx={(ORB_SIZE + 24) / 2}
-              cy={(ORB_SIZE + 24) / 2}
+              cx={(ORB_SIZE + 26) / 2}
+              cy={(ORB_SIZE + 26) / 2}
               r={(ORB_SIZE + 10) / 2}
-              stroke="rgba(255, 255, 255, 0.85)"
+              stroke="rgba(255, 255, 255, 0.9)"
               strokeWidth="2"
               strokeDasharray="4 16"
               fill="none"
             />
             <Circle
-              cx={(ORB_SIZE + 24) / 2}
-              cy={(ORB_SIZE + 24) / 2}
+              cx={(ORB_SIZE + 26) / 2}
+              cy={(ORB_SIZE + 26) / 2}
               r={(ORB_SIZE + 18) / 2}
-              stroke="rgba(144, 205, 244, 0.55)"
+              stroke="rgba(144, 205, 244, 0.6)"
               strokeWidth="1.5"
               strokeDasharray="2 24"
               fill="none"
@@ -304,13 +326,12 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
             colors={
               phase === 'recovery'
                 ? ['#FFF9F2', '#FDE68A', '#F59E0B']
-                : ['#FFFFFF', '#EBF8FF', '#BEE3F8']
+                : ['#FFFFFF', '#EBF8FF', '#DBEAFE']
             }
             start={{ x: 0.2, y: 0 }}
             end={{ x: 0.8, y: 1 }}
             style={styles.orbInnerGradient}
           >
-            {/* Concentric Subtle Rings */}
             <View
               style={[
                 styles.innerRing,
@@ -318,7 +339,7 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
                   borderColor:
                     phase === 'recovery'
                       ? 'rgba(217, 119, 6, 0.25)'
-                      : 'rgba(37, 99, 235, 0.20)',
+                      : 'rgba(37, 99, 235, 0.18)',
                 },
               ]}
             />
@@ -329,7 +350,7 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
                   borderColor:
                     phase === 'recovery'
                       ? 'rgba(217, 119, 6, 0.15)'
-                      : 'rgba(37, 99, 235, 0.12)',
+                      : 'rgba(37, 99, 235, 0.10)',
                 },
               ]}
             />
@@ -337,11 +358,7 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
         </Animated.View>
 
         {/* SVG Circular Countdown / Progress Ring */}
-        <Svg
-          width={ORB_SIZE}
-          height={ORB_SIZE}
-          style={styles.svgOverlay}
-        >
+        <Svg width={ORB_SIZE} height={ORB_SIZE} style={styles.svgOverlay}>
           <Defs>
             <SvgLinearGradient id="wimHofGradient" x1="0%" y1="0%" x2="100%" y2="100%">
               <Stop
@@ -355,17 +372,15 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
             </SvgLinearGradient>
           </Defs>
 
-          {/* Background Track */}
           <Circle
             cx={ORB_SIZE / 2}
             cy={ORB_SIZE / 2}
             r={RADIUS}
-            stroke="rgba(255, 255, 255, 0.55)"
+            stroke="rgba(255, 255, 255, 0.6)"
             strokeWidth={STROKE_WIDTH}
             fill="none"
           />
 
-          {/* Animated Progress Stroke */}
           <AnimatedCircle
             cx={ORB_SIZE / 2}
             cy={ORB_SIZE / 2}
@@ -381,7 +396,7 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
         </Svg>
 
         {/* Heads-Up Display (HUD) Content inside Orb */}
-        <View style={styles.hudContainer}>
+        <View style={styles.hudContainer} pointerEvents="none">
           {/* 1. Idle State */}
           {phase === 'idle' && (
             <>
@@ -391,8 +406,8 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
               <Text style={styles.hudMainTitle}>30 вдихів</Text>
               <Text style={styles.hudInstruction}>
                 {activeTarget > 0
-                  ? `Затримка: ${formatTime(activeTarget)}`
-                  : 'Вільна затримка'}
+                  ? `Затримка ${formatTime(activeTarget)}`
+                  : 'Вільний режим'}
               </Text>
             </>
           )}
@@ -400,15 +415,17 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
           {/* 2. Hyperventilation Phase (30 Breaths) */}
           {phase === 'hyperventilation' && (
             <>
-              <Text style={styles.hudBreathCount}>
-                {breathCount}
-                <Text style={styles.hudBreathTotal}> / {TOTAL_BREATHS_PER_ROUND}</Text>
-              </Text>
+              <Animated.View style={counterAnimatedStyle}>
+                <Text style={styles.hudBreathCount}>
+                  {breathCount}
+                  <Text style={styles.hudBreathTotal}> / {TOTAL_BREATHS_PER_ROUND}</Text>
+                </Text>
+              </Animated.View>
               <Text style={[styles.hudSubPhaseLabel, { color: accent }]}>
                 {breathSubPhase === 'inhale' ? 'Глибокий вдих' : 'Вільний видих'}
               </Text>
               <Text style={styles.hudInstruction}>
-                {breathSubPhase === 'inhale' ? 'Наповніть легені' : 'Відпустіть видих'}
+                {breathSubPhase === 'inhale' ? 'Наповніть легені' : 'Відпустіть повітря'}
               </Text>
             </>
           )}
@@ -425,7 +442,7 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
                 Затримка
               </Text>
               <Text style={styles.hudInstruction}>
-                Затримайте дихання. Розслабте тіло
+                Розслабте тіло та розум
               </Text>
             </>
           )}
@@ -438,10 +455,10 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
                 <Text style={styles.hudSecondsUnit}>с</Text>
               </Text>
               <Text style={[styles.hudSubPhaseLabel, { color: '#B45309' }]}>
-                Вдих та затримка
+                Відновлювальний вдих
               </Text>
               <Text style={styles.hudInstruction}>
-                Глибокий вдих на повні легені. Затримка 15с
+                Затримайте на повні легені
               </Text>
             </>
           )}
@@ -466,7 +483,7 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
           {/* 6. Session Complete */}
           {phase === 'sessionComplete' && (
             <>
-              <Text style={styles.hudMainTitle}>Чудово!</Text>
+              <Text style={styles.hudMainTitle}>Блискуче!</Text>
               <Text style={[styles.hudSubPhaseLabel, { color: accent }]}>
                 Сесія завершена
               </Text>
@@ -478,10 +495,9 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
         </View>
       </View>
 
-      {/* 5. SINGLE MASTER FLOATING ACTION BUTTON */}
+      {/* 5. SINGLE MASTER FLOATING ACTION BUTTON (76x76px) */}
       <View style={styles.actionContainer}>
         {phase === 'retention' ? (
-          /* Prominent Emergency Override Button in Retention */
           <TouchableOpacity
             activeOpacity={0.82}
             onPress={stopRetention}
@@ -497,7 +513,6 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
             </LinearGradient>
           </TouchableOpacity>
         ) : phase === 'roundSummary' ? (
-          /* Next Round Action */
           <TouchableOpacity
             activeOpacity={0.82}
             onPress={advanceToNextRound}
@@ -515,7 +530,6 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
             </LinearGradient>
           </TouchableOpacity>
         ) : (
-          /* Centered 76x76px Luxury Glassmorphic Master Play/Pause Button */
           <TouchableOpacity
             activeOpacity={0.85}
             onPress={togglePlayPause}
@@ -536,16 +550,13 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
               style={StyleSheet.absoluteFill}
             />
 
-            {/* Pure SVG Icon: Guaranteed cross-platform rendering (no missing font glyphs) */}
             <Svg width={36} height={36} viewBox="0 0 36 36">
               {isCurrentlyRunning ? (
-                /* Pause bars ❚❚ */
                 <>
-                  <Rect x="8" y="7" width="6" height="22" rx="2" fill="#FFFFFF" />
-                  <Rect x="22" y="7" width="6" height="22" rx="2" fill="#FFFFFF" />
+                  <Rect x="9" y="7" width="5.5" height="22" rx="2" fill="#FFFFFF" />
+                  <Rect x="21.5" y="7" width="5.5" height="22" rx="2" fill="#FFFFFF" />
                 </>
               ) : (
-                /* Play triangle ▶ */
                 <Polygon points="12,7 28,18 12,29" fill="#FFFFFF" />
               )}
             </Svg>
@@ -560,24 +571,22 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
             <View style={styles.cardTitleWrap}>
               <Text style={styles.cardTechniqueTitle}>Метод Віма Хофа (Wim Hof)</Text>
               <Text style={[styles.cardTagline, { color: accent }]}>
-                {phase === 'hyperventilation' && '30 стрімких глибоких вдихів та легких видихів'}
-                {phase === 'retention' && 'Затримка дихання на видиху. Повна релаксація'}
-                {phase === 'recovery' && 'Глибокий вдих на повні легені. Затримка 15с'}
-                {phase === 'roundSummary' && 'Відпочинок перед наступним підходом'}
+                {phase === 'hyperventilation' && '30 глибоких вдихів та вільних видихів із голосовим супроводом'}
+                {phase === 'retention' && 'Спокійна затримка на видиху під гармонійну чашу'}
+                {phase === 'recovery' && 'Повний вдих та утримання повітря 15 секунд'}
+                {phase === 'roundSummary' && 'М’який перепочинок перед наступним раундом'}
                 {(phase === 'idle' || phase === 'sessionComplete') &&
-                  'Оксигенація, зміцнення судин та імунітету'}
+                  'Енергія, ясність розуму та глибоке перезавантаження'}
               </Text>
             </View>
           </View>
 
-          {/* Safety Warning */}
           <View style={styles.warningBox}>
             <Text style={styles.warningText}>
-              Увага: виконуйте сидячи або лежачи. Ніколи не практикуйте у воді або за кермом.
+              Практикуйте сидячи або лежачи в безпеці. Ніколи не затримуйте дихання у воді чи за кермом.
             </Text>
           </View>
 
-          {/* Round History summary if any rounds finished */}
           {roundHistory.length > 0 && (
             <View style={styles.historyRow}>
               {roundHistory.map((res, i) => (
@@ -650,6 +659,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     marginVertical: 1,
   },
+  rightHeaderGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
   roundChip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -657,23 +671,39 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: NATURE_THEME.radius.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.78)',
+    backgroundColor: 'rgba(255, 255, 255, 0.8)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.65)',
+    borderColor: 'rgba(255, 255, 255, 0.7)',
   },
   roundChipText: {
     fontSize: 11,
     fontWeight: '700',
     color: NATURE_THEME.colors.textPrimary,
   },
+  miniResetChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: NATURE_THEME.radius.pill,
+    backgroundColor: 'rgba(255, 255, 255, 0.72)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.65)',
+  },
+  miniResetText: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: NATURE_THEME.colors.textSecondary,
+  },
   phaseBadge: {
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: NATURE_THEME.radius.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.6)',
+    backgroundColor: 'rgba(255, 255, 255, 0.68)',
   },
   phaseStatusText: {
-    fontSize: 11.5,
+    fontSize: 11,
     fontWeight: '700',
     letterSpacing: 0.2,
   },
@@ -695,16 +725,12 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   retentionTargetPill: {
-    paddingHorizontal: 10,
+    paddingHorizontal: 11,
     paddingVertical: 5,
     borderRadius: NATURE_THEME.radius.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.7)',
+    backgroundColor: 'rgba(255, 255, 255, 0.74)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.55)',
-  },
-  retentionTargetPillActive: {
-    backgroundColor: 'rgba(37, 99, 235, 0.9)',
-    borderColor: '#2563EB',
+    borderColor: 'rgba(255, 255, 255, 0.6)',
   },
   retentionTargetText: {
     fontSize: 11,
@@ -728,14 +754,14 @@ const styles = StyleSheet.create({
     height: ORB_SIZE * 0.88,
     borderRadius: (ORB_SIZE * 0.88) / 2,
     shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.65,
-    shadowRadius: 40,
+    shadowOpacity: 0.68,
+    shadowRadius: 42,
     elevation: 12,
   },
   starlightContainer: {
     position: 'absolute',
-    width: ORB_SIZE + 24,
-    height: ORB_SIZE + 24,
+    width: ORB_SIZE + 26,
+    height: ORB_SIZE + 26,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -745,7 +771,7 @@ const styles = StyleSheet.create({
     borderRadius: (ORB_SIZE * 0.82) / 2,
     overflow: 'hidden',
     borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.9)',
+    borderColor: 'rgba(255, 255, 255, 0.92)',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.1,
@@ -782,7 +808,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
   },
   hudSubtitle: {
     fontSize: 9.5,
@@ -791,7 +817,7 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   hudMainTitle: {
-    fontSize: 20,
+    fontSize: 21,
     fontWeight: '800',
     color: NATURE_THEME.colors.textPrimary,
     textAlign: 'center',
@@ -834,11 +860,12 @@ const styles = StyleSheet.create({
     lineHeight: 44,
   },
   hudSubPhaseLabel: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '800',
-    letterSpacing: 1.2,
+    letterSpacing: 1.1,
     textTransform: 'uppercase',
     marginTop: 2,
+    textAlign: 'center',
   },
   hudInstruction: {
     fontSize: 11,
@@ -851,7 +878,7 @@ const styles = StyleSheet.create({
     width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 80,
+    minHeight: 82,
     marginVertical: 4,
   },
   masterButton: {
@@ -867,7 +894,7 @@ const styles = StyleSheet.create({
     shadowRadius: 16,
     elevation: 10,
     borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.7)',
+    borderColor: 'rgba(255, 255, 255, 0.78)',
   },
   masterButtonActive: {
     shadowColor: '#1E40AF',
@@ -876,7 +903,7 @@ const styles = StyleSheet.create({
   emergencyButton: {
     width: '78%',
     maxWidth: 280,
-    height: 48,
+    height: 50,
     borderRadius: NATURE_THEME.radius.pill,
     overflow: 'hidden',
     shadowColor: '#2563EB',
@@ -953,6 +980,7 @@ const styles = StyleSheet.create({
   historyRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
     gap: 6,
     marginTop: 6,
     paddingTop: 5,

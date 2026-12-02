@@ -1,10 +1,11 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
   StyleSheet,
   View,
   Text,
   Platform,
   TouchableWithoutFeedback,
+  TouchableOpacity,
   ImageBackground,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -19,37 +20,55 @@ import { useSoundEngine } from './src/hooks/useSoundEngine';
 import { AbstractCanvas } from './src/components/AbstractCanvas';
 import { BreathingStage } from './src/components/BreathingStage';
 import { WimHofStage } from './src/components/WimHofStage';
-import { natureAudioEngine } from './src/utils/webAudioEngine';
-import { wimHofAudioEngine } from './src/utils/wimHofAudio';
+import { proceduralAudio } from './src/utils/proceduralAudio';
+import { voiceCues } from './src/utils/voiceCues';
 import { safeHaptic } from './src/utils/haptics';
 
 export default function App() {
   const [pattern, setPattern] = useState<BreathingPattern>(DEFAULT_PATTERN);
+  const patternRef = useRef<BreathingPattern>(DEFAULT_PATTERN);
 
-  // Sound Engine
+  useEffect(() => {
+    patternRef.current = pattern;
+  }, [pattern]);
+
+  const hasSpokenStandardIntroRef = useRef<boolean>(false);
+
+  // Sound & Voice Engine
   const {
     ambientEnabled,
+    voiceEnabled,
     toggleAmbient,
-    playPhaseChime,
+    toggleVoice,
+    playPhaseAudio,
     syncAmbientPlayback,
   } = useSoundEngine();
 
-  // Phase change callback: trigger haptics and soft singing bowl chime
+  // Phase change callback for standard techniques: haptics, organic breath sound, & 1st cycle voice intro
   const handlePhaseChange = useCallback(
-    (phase: BreathPhase) => {
+    (phase: BreathPhase, duration: number) => {
       safeHaptic.phaseChange(phase, true);
-      playPhaseChime();
+      playPhaseAudio(phase, duration);
+
+      if (phase === 'inhale' && !hasSpokenStandardIntroRef.current) {
+        hasSpokenStandardIntroRef.current = true;
+        const hasHold = patternRef.current.phases.some(
+          (p) => p.phase === 'holdIn' || p.phase === 'holdOut'
+        );
+        voiceCues.speakStandardCycleIntro(hasHold);
+      }
     },
-    [playPhaseChime]
+    [playPhaseAudio]
   );
 
   // Session completion callback
   const handleSessionComplete = useCallback(() => {
     safeHaptic.completed(true);
     syncAmbientPlayback(false);
+    voiceCues.stop();
   }, [syncAmbientPlayback]);
 
-  // Breathing Engine
+  // Breathing Engine (for standard patterns: Box, 4-7-8, 4-6)
   const {
     isActive,
     currentPhaseConfig,
@@ -68,24 +87,47 @@ export default function App() {
     onSessionComplete: handleSessionComplete,
   });
 
-  // Keep ambient sound in sync with active breathing session
+  // Sync ambient soundscape with active standard breathing session
   useEffect(() => {
-    syncAmbientPlayback(isActive);
-  }, [isActive, syncAmbientPlayback]);
+    if (pattern.id === 'wim-hof') {
+      syncAmbientPlayback(false);
+    } else {
+      syncAmbientPlayback(isActive);
+    }
+  }, [isActive, pattern.id, syncAmbientPlayback]);
+
+  // Reset intro flag when session resets or pauses
+  const handleResetStandard = useCallback(() => {
+    hasSpokenStandardIntroRef.current = false;
+    voiceCues.stop();
+    resetSession();
+  }, [resetSession]);
+
+  const handleToggleStandardPlay = useCallback(async () => {
+    await proceduralAudio.unlockAudio();
+    if (isActive) {
+      voiceCues.stop();
+    } else if (cycleCount === 0) {
+      hasSpokenStandardIntroRef.current = false;
+    }
+    togglePlayPause();
+  }, [cycleCount, isActive, togglePlayPause]);
 
   // Handle technique selection
   const handleSelectTechnique = useCallback(
     (newPattern: BreathingPattern) => {
+      hasSpokenStandardIntroRef.current = false;
+      voiceCues.stop();
+      proceduralAudio.stopRetentionDrone();
       setPattern(newPattern);
       selectPattern(newPattern);
     },
     [selectPattern]
   );
 
-  // Unlock audio on any first user touch (iOS Safari autoplay requirement)
+  // Unlock audio & speech on any first user touch (iOS Safari requirement)
   const handleTouchUnlock = useCallback(() => {
-    natureAudioEngine.unlockAudio();
-    wimHofAudioEngine.unlockAudio();
+    proceduralAudio.unlockAudio();
   }, []);
 
   // Configure iOS Safari PWA standalone fullscreen tags on Web
@@ -120,7 +162,6 @@ export default function App() {
             resizeMode="cover"
             style={StyleSheet.absoluteFill}
           >
-            {/* Subtle Translucent Overlay for Smooth Contrast */}
             <View style={styles.tintOverlay} />
           </ImageBackground>
 
@@ -128,21 +169,43 @@ export default function App() {
           <AbstractCanvas
             accentColor={pattern.theme.accent}
             accentGlow={pattern.theme.accentGlow}
-            isActive={isActive}
+            isActive={isActive || pattern.id === 'wim-hof'}
           />
 
           <SafeAreaView style={styles.safeArea}>
-            {/* Top Bar: Brand & Headphones Guidance */}
+            {/* Top Bar: Brand & Voice Guidance Toggle */}
             <View style={styles.topHeader}>
               <View>
                 <Text style={styles.brandTitle}>RELAXUP</Text>
                 <Text style={styles.brandSubtitle}>УСВІДОМЛЕНЕ ДИХАННЯ</Text>
               </View>
 
-              <View style={styles.topBadge}>
-                <Ionicons name="headset-outline" size={14} color={NATURE_THEME.colors.textPrimary} />
-                <Text style={styles.topBadgeText}>У навушниках глибше</Text>
-              </View>
+              <TouchableOpacity
+                activeOpacity={0.78}
+                onPress={toggleVoice}
+                style={[
+                  styles.topBadge,
+                  voiceEnabled && {
+                    borderColor: pattern.theme.accent,
+                    backgroundColor: 'rgba(255, 255, 255, 0.88)',
+                  },
+                ]}
+                accessibilityLabel={voiceEnabled ? 'Вимкнути голос' : 'Увімкнути голос'}
+              >
+                <Ionicons
+                  name={voiceEnabled ? 'volume-high-outline' : 'volume-mute-outline'}
+                  size={15}
+                  color={voiceEnabled ? pattern.theme.accent : NATURE_THEME.colors.textMuted}
+                />
+                <Text
+                  style={[
+                    styles.topBadgeText,
+                    voiceEnabled && { color: NATURE_THEME.colors.textPrimary },
+                  ]}
+                >
+                  {voiceEnabled ? 'Голос: Увімк' : 'Голос: Вимк'}
+                </Text>
+              </TouchableOpacity>
             </View>
 
             {/* Interactive Breathing Stage */}
@@ -150,16 +213,14 @@ export default function App() {
               <WimHofStage
                 currentPattern={pattern}
                 onSelectPattern={handleSelectTechnique}
-                ambientEnabled={ambientEnabled}
-                onToggleAmbient={toggleAmbient}
               />
             ) : (
               <BreathingStage
                 pattern={pattern}
                 onSelectPattern={handleSelectTechnique}
                 isActive={isActive}
-                onTogglePlayPause={togglePlayPause}
-                onReset={resetSession}
+                onTogglePlayPause={handleToggleStandardPlay}
+                onReset={handleResetStandard}
                 currentPhaseConfig={currentPhaseConfig}
                 phaseSecondsLeft={phaseSecondsLeft}
                 cycleCount={cycleCount}
@@ -231,7 +292,7 @@ const styles = StyleSheet.create({
   },
   topBadgeText: {
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '700',
     color: NATURE_THEME.colors.textSecondary,
     letterSpacing: 0.2,
   },

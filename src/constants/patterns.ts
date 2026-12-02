@@ -2,44 +2,31 @@ import { BreathingPattern } from '../types/breathing';
 
 export const BREATHING_PATTERNS: BreathingPattern[] = [
   {
-    id: 'extended-exhale',
-    name: 'Подовжений видих',
-    tagline: 'Ранковий туман',
-    ratio: '4–6',
-    badge: '2–5 хвилин',
+    id: 'wim-hof',
+    name: 'Метод Віма Хофа',
+    tagline: 'Енергія та імунітет',
+    ratio: '30 / 1–5м / 15с',
+    badge: '3 раунди',
     description:
-      'Вдихніть через ніс на 4 секунди, плавно видихніть на 6 секунд. Повторюйте 2–5 хвилин для швидкого заспокоєння нервової системи.',
-    phases: [
-      {
-        phase: 'inhale',
-        duration: 4,
-        label: 'Вдих',
-        instruction: 'Повільно вдихайте через ніс',
-      },
-      {
-        phase: 'exhale',
-        duration: 6,
-        label: 'Видих',
-        instruction: 'М’яко та плавно видихайте через рот',
-      },
-    ],
+      '30 глибоких вдихів → затримка на видиху (1–5 хв) → відновлювальний вдих на 15 секунд. Активує внутрішню енергію, зміцнює судини та дарує ясність розуму.',
+    phases: [], // Handled by useWimHofEngine state machine
     theme: {
-      id: 'morning-mist',
-      name: 'Ранковий туман',
-      accent: '#2C7A7B', // Soft mint / teal
-      accentGlow: 'rgba(168, 230, 207, 0.7)',
-      badgeBg: 'rgba(168, 230, 207, 0.35)',
-      badgeText: '#1D4044',
+      id: 'ice-fire',
+      name: 'Холод та світло',
+      accent: '#2563EB', // Electric royal ice blue
+      accentGlow: 'rgba(96, 165, 250, 0.78)',
+      badgeBg: 'rgba(191, 219, 254, 0.48)',
+      badgeText: '#1E3A8A',
     },
   },
   {
     id: 'box-breathing',
     name: 'Квадратне дихання',
-    tagline: 'Глибокий ліс',
+    tagline: 'Фокус і баланс',
     ratio: '4-4-4-4',
     badge: '5–10 циклів',
     description:
-      'Вдих на 4 секунди → затримка на 4 → видих на 4 → затримка на 4. Виконайте 5–10 циклів перед важливою зустріччю чи складним завданням для повернення концентрації.',
+      'Вдих на 4 секунди → затримка на 4 → видих на 4 → затримка на 4. Виконайте 5–10 циклів перед важливою справою для повернення концентрації та рівноваги.',
     phases: [
       {
         phase: 'inhale',
@@ -68,7 +55,7 @@ export const BREATHING_PATTERNS: BreathingPattern[] = [
     ],
     theme: {
       id: 'deep-forest',
-      name: 'Глибокий ліс',
+      name: 'Фокус і баланс',
       accent: '#234E52', // Deep teal
       accentGlow: 'rgba(129, 230, 217, 0.7)',
       badgeBg: 'rgba(129, 230, 217, 0.35)',
@@ -78,11 +65,11 @@ export const BREATHING_PATTERNS: BreathingPattern[] = [
   {
     id: 'relax-478',
     name: 'Дихання 4–7–8',
-    tagline: 'Вечірній спокій',
+    tagline: 'Глибокий сон та релакс',
     ratio: '4-7-8',
     badge: 'До 4 циклів',
     description:
-      'Вдих через ніс на 4 секунди, затримка на 7 секунд, плавний видих через рот на 8 секунд. Зробіть до 4 циклів ввечері для легкого засинання чи зняття хвилювання.',
+      'Вдих через ніс на 4 секунди, затримка на 7 секунд, плавний видих через рот на 8 секунд. Зробіть до 4 циклів ввечері для легкого засинання та глибокого спокою.',
     phases: [
       {
         phase: 'inhale',
@@ -100,12 +87,12 @@ export const BREATHING_PATTERNS: BreathingPattern[] = [
         phase: 'exhale',
         duration: 8,
         label: 'Видих',
-        instruction: 'Довгий видих із легким звуком полегшення',
+        instruction: 'Довгий видих із відчуттям полегшення',
       },
     ],
     theme: {
       id: 'twilight-calm',
-      name: 'Вечірній спокій',
+      name: 'Глибокий сон та релакс',
       accent: '#B83280', // Blush pink / rose
       accentGlow: 'rgba(255, 211, 182, 0.75)',
       badgeBg: 'rgba(255, 211, 182, 0.45)',
@@ -113,64 +100,34 @@ export const BREATHING_PATTERNS: BreathingPattern[] = [
     },
   },
   {
-    id: 'diaphragmatic',
-    name: 'Діафрагмальне дихання',
-    tagline: 'Тепла земля',
-    ratio: '4-2-4-2',
-    badge: '5–10 хвилин',
+    id: 'extended-exhale',
+    name: 'Подовжений видих',
+    tagline: 'Зняття стресу',
+    ratio: '4–6',
+    badge: '2–5 хвилин',
     description:
-      'Покладіть одну руку на груди, іншу — на живіт. Вдихайте носом так, щоб плавно піднімався живіт, а грудна клітка залишалася спокійною.',
+      'Вдихніть через ніс на 4 секунди, плавно видихніть на 6 секунд. Повторюйте 2–5 хвилин для швидкого зняття напруги та заспокоєння нервової системи.',
     phases: [
       {
         phase: 'inhale',
         duration: 4,
         label: 'Вдих',
-        instruction: 'Вдихайте, наповнюючи нижню частину живота',
-      },
-      {
-        phase: 'holdIn',
-        duration: 2,
-        label: 'Затримка',
-        instruction: 'Коротка пауза на розслабленні',
+        instruction: 'Повільно вдихайте через ніс',
       },
       {
         phase: 'exhale',
-        duration: 4,
+        duration: 6,
         label: 'Видих',
-        instruction: 'Опускайте живіт, відпускаючи все повітря',
-      },
-      {
-        phase: 'holdOut',
-        duration: 2,
-        label: 'Затримка',
-        instruction: 'Природна пауза перед наступною хвилею',
+        instruction: 'М’яко та плавно видихайте через рот',
       },
     ],
     theme: {
-      id: 'amber-clay',
-      name: 'Тепла земля',
-      accent: '#C05621', // Warm sunlight amber
-      accentGlow: 'rgba(254, 215, 148, 0.75)',
-      badgeBg: 'rgba(254, 215, 148, 0.45)',
-      badgeText: '#652B19',
-    },
-  },
-  {
-    id: 'wim-hof',
-    name: 'Метод Віма Хофа',
-    tagline: 'Енергія та імунітет',
-    ratio: '30 / ∞ / 15',
-    badge: '3 раунди',
-    description:
-      '30 глибоких вдихів → затримка на видиху → відновлювальний вдих на 15 секунд. Активує нервову систему, підвищує рівень енергії та імунітет.',
-    phases: [], // Handled by useWimHofEngine state machine
-    theme: {
-      id: 'ice-fire',
-      name: 'Холод та вогонь',
-      accent: '#2B6CB0', // Electric ice blue
-      accentGlow: 'rgba(144, 205, 244, 0.8)',
-      badgeBg: 'rgba(190, 227, 248, 0.45)',
-      badgeText: '#1A365D',
+      id: 'morning-mist',
+      name: 'Зняття стресу',
+      accent: '#2C7A7B', // Soft mint / teal
+      accentGlow: 'rgba(168, 230, 207, 0.7)',
+      badgeBg: 'rgba(168, 230, 207, 0.35)',
+      badgeText: '#1D4044',
     },
   },
 ];

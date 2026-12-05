@@ -6,6 +6,11 @@ const EXHALE_ASSET = require('../../assets/audio/exhale.mp3');
 const BELL_ASSET = require('../../assets/audio/bell.mp3');
 const AMBIENT_ASSET = require('../../assets/audio/ambient.mp3');
 
+export const BREATH_VOLUME = 0.85;
+export const BELL_VOLUME = 0.72;
+export const AMBIENT_NORMAL_VOLUME = 0.30;
+export const AMBIENT_RETENTION_VOLUME = 0.10;
+
 function resolveAssetUri(assetModule: unknown): string {
   if (typeof assetModule === 'string') return assetModule;
   if (assetModule && typeof assetModule === 'object') {
@@ -22,9 +27,30 @@ class LocalAudioPlayer {
   private bellEl: HTMLAudioElement | null = null;
   private ambientEl: HTMLAudioElement | null = null;
 
+  private ctx: AudioContext | null = null;
+  private ambientFadeTimer: ReturnType<typeof setInterval> | null = null;
+
   private enabled = true;
   private isUnlocked = false;
   private isInitializingUnlock = false;
+
+  private getAudioContext(): AudioContext | null {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return null;
+    if (!this.ctx) {
+      try {
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext?: typeof AudioContext })
+            .webkitAudioContext;
+        if (AudioCtx) {
+          this.ctx = new AudioCtx();
+        }
+      } catch {
+        // Safe fallback when Web Audio is unavailable
+      }
+    }
+    return this.ctx;
+  }
 
   private ensureElements(): void {
     if (Platform.OS !== 'web' || typeof Audio === 'undefined') return;
@@ -35,7 +61,7 @@ class LocalAudioPlayer {
         if (uri) {
           this.inhaleEl = new Audio(uri);
           this.inhaleEl.preload = 'auto';
-          this.inhaleEl.volume = 0.75;
+          this.inhaleEl.volume = BREATH_VOLUME;
         }
       }
       if (!this.exhaleEl) {
@@ -43,7 +69,7 @@ class LocalAudioPlayer {
         if (uri) {
           this.exhaleEl = new Audio(uri);
           this.exhaleEl.preload = 'auto';
-          this.exhaleEl.volume = 0.75;
+          this.exhaleEl.volume = BREATH_VOLUME;
         }
       }
       if (!this.bellEl) {
@@ -51,7 +77,7 @@ class LocalAudioPlayer {
         if (uri) {
           this.bellEl = new Audio(uri);
           this.bellEl.preload = 'auto';
-          this.bellEl.volume = 0.65;
+          this.bellEl.volume = BELL_VOLUME;
         }
       }
       if (!this.ambientEl) {
@@ -60,7 +86,7 @@ class LocalAudioPlayer {
           this.ambientEl = new Audio(uri);
           this.ambientEl.preload = 'auto';
           this.ambientEl.loop = true;
-          this.ambientEl.volume = 0.25;
+          this.ambientEl.volume = AMBIENT_NORMAL_VOLUME;
         }
       }
     } catch {
@@ -69,11 +95,19 @@ class LocalAudioPlayer {
   }
 
   /**
-   * Pre-load and unlock all HTML5 Audio elements on the user's first tap
+   * Pre-load and unlock HTML5 Audio elements + Web Audio context on first user tap
    * to satisfy iOS Safari / Mobile PWA autoplay policies.
    */
   public async unlockAudio(): Promise<void> {
     if (Platform.OS !== 'web' || typeof Audio === 'undefined') return;
+
+    try {
+      const ctx = this.getAudioContext();
+      if (ctx && ctx.state === 'suspended') {
+        await ctx.resume();
+      }
+    } catch {}
+
     if (this.isUnlocked || this.isInitializingUnlock) return;
 
     this.isInitializingUnlock = true;
@@ -94,7 +128,7 @@ class LocalAudioPlayer {
         el.pause();
         el.currentTime = 0;
       } catch {
-        // Ignore if autoplay priming fails before interaction completes
+        // Ignore if priming fails before user gesture settles
       } finally {
         el.muted = false;
         el.volume = targetVolume;
@@ -103,14 +137,14 @@ class LocalAudioPlayer {
 
     try {
       await Promise.all([
-        primeElement(this.inhaleEl, 0.75),
-        primeElement(this.exhaleEl, 0.75),
-        primeElement(this.bellEl, 0.65),
-        primeElement(this.ambientEl, 0.25),
+        primeElement(this.inhaleEl, BREATH_VOLUME),
+        primeElement(this.exhaleEl, BREATH_VOLUME),
+        primeElement(this.bellEl, BELL_VOLUME),
+        primeElement(this.ambientEl, AMBIENT_NORMAL_VOLUME),
       ]);
       this.isUnlocked = true;
     } catch {
-      // Keep non-blocking
+      // Non-blocking fallback
     } finally {
       this.isInitializingUnlock = false;
     }
@@ -120,7 +154,6 @@ class LocalAudioPlayer {
     this.enabled = enabled;
     if (!enabled) {
       this.stopActiveBreath();
-      this.stopRetentionHold();
       this.stopAmbient();
     }
   }
@@ -156,66 +189,86 @@ class LocalAudioPlayer {
   }
 
   /**
-   * Trigger inhale.mp3 at the start of each Inhale phase
+   * 1a. Trigger inhale.mp3 balanced at volume = 0.85
    */
   public playInhale(_durationSeconds?: number): void {
     this.ensureElements();
     this.stopElement(this.exhaleEl);
-    this.playOneShot(this.inhaleEl, 0.75);
+    this.playOneShot(this.inhaleEl, BREATH_VOLUME);
   }
 
   /**
-   * Trigger exhale.mp3 at the start of each Exhale phase
+   * 1b. Trigger exhale.mp3 balanced at volume = 0.85
    */
   public playExhale(_durationSeconds?: number): void {
     this.ensureElements();
     this.stopElement(this.inhaleEl);
-    this.playOneShot(this.exhaleEl, 0.75);
+    this.playOneShot(this.exhaleEl, BREATH_VOLUME);
   }
 
   /**
-   * Trigger bell.mp3 for milestone transitions (30th breath, retention start, 15s recovery)
+   * Trigger bell.mp3 chime
    */
   public playBell(): void {
     this.ensureElements();
-    this.playOneShot(this.bellEl, 0.65);
+    this.playOneShot(this.bellEl, BELL_VOLUME);
   }
 
   /**
-   * Start looped ambient.mp3 gently during retention holds (volume: 0.25)
-   * and chime bell.mp3 at the start of retention.
+   * Smoothly interpolate ambient.mp3 volume (e.g. 0.30 <-> 0.10)
    */
-  public startRetentionHold(): void {
-    this.stopActiveBreath();
-    if (!this.enabled) return;
-    this.ensureElements();
+  public fadeAmbientVolume(targetVolume: number, durationMs: number = 700): void {
+    if (this.ambientFadeTimer) {
+      clearInterval(this.ambientFadeTimer);
+      this.ambientFadeTimer = null;
+    }
+    if (!this.ambientEl || Platform.OS !== 'web') return;
 
-    // Bell marks the exact start of retention hold
-    this.playBell();
+    const clampedTarget = Math.max(0, Math.min(1, targetVolume));
+    const startVol = this.ambientEl.volume;
+    const diff = clampedTarget - startVol;
 
-    if (this.ambientEl && Platform.OS === 'web') {
+    if (Math.abs(diff) < 0.005 || durationMs <= 0) {
       try {
-        this.ambientEl.muted = false;
-        this.ambientEl.loop = true;
-        this.ambientEl.volume = 0.25;
-        this.ambientEl.currentTime = 0;
-        const promise = this.ambientEl.play();
-        if (promise && typeof promise.catch === 'function') {
-          promise.catch(() => {});
+        this.ambientEl.volume = clampedTarget;
+      } catch {}
+      return;
+    }
+
+    const steps = 20;
+    const stepMs = Math.max(16, Math.round(durationMs / steps));
+    let currentStep = 0;
+
+    this.ambientFadeTimer = setInterval(() => {
+      currentStep += 1;
+      const progress = Math.min(1, currentStep / steps);
+      try {
+        if (this.ambientEl) {
+          this.ambientEl.volume = Math.max(
+            0,
+            Math.min(1, startVol + diff * progress)
+          );
         }
       } catch {}
-    }
+      if (progress >= 1 && this.ambientFadeTimer) {
+        clearInterval(this.ambientFadeTimer);
+        this.ambientFadeTimer = null;
+      }
+    }, stepMs);
   }
 
-  public stopRetentionHold(): void {
-    this.stopElement(this.ambientEl);
-  }
-
-  // --- Ambient helpers for standard breathing modes (Box, 4-7-8, 4-6) ---
-
-  public startAmbient(volume: number = 0.25): void {
+  /**
+   * Start looped ambient.mp3 at normal breathing volume (0.30)
+   */
+  public startAmbient(volume: number = AMBIENT_NORMAL_VOLUME): void {
     if (!this.enabled) return;
     this.ensureElements();
+
+    if (this.ambientFadeTimer) {
+      clearInterval(this.ambientFadeTimer);
+      this.ambientFadeTimer = null;
+    }
+
     if (this.ambientEl && Platform.OS === 'web') {
       try {
         this.ambientEl.muted = false;
@@ -232,14 +285,183 @@ class LocalAudioPlayer {
   }
 
   public setAmbientVolume(volume: number): void {
-    if (!this.ambientEl) return;
-    try {
-      this.ambientEl.volume = Math.max(0, Math.min(1, volume));
-    } catch {}
+    this.fadeAmbientVolume(volume, 250);
   }
 
   public stopAmbient(): void {
+    if (this.ambientFadeTimer) {
+      clearInterval(this.ambientFadeTimer);
+      this.ambientFadeTimer = null;
+    }
     this.stopElement(this.ambientEl);
+  }
+
+  /**
+   * 2. Transition after Breath #30 into Retention:
+   * - Stop active breath files
+   * - Play bell.mp3
+   * - Smoothly duck ambient.mp3 from 0.30 down to 0.10 whisper
+   */
+  public startRetentionHold(): void {
+    this.stopActiveBreath();
+    if (!this.enabled) return;
+    this.ensureElements();
+
+    this.playBell();
+
+    if (this.ambientEl && Platform.OS === 'web') {
+      try {
+        if (this.ambientEl.paused) {
+          this.ambientEl.muted = false;
+          this.ambientEl.loop = true;
+          this.ambientEl.volume = AMBIENT_NORMAL_VOLUME;
+          const p = this.ambientEl.play();
+          if (p && typeof p.catch === 'function') {
+            p.catch(() => {});
+          }
+        }
+        this.fadeAmbientVolume(AMBIENT_RETENTION_VOLUME, 750);
+      } catch {}
+    }
+  }
+
+  /**
+   * 4a. Transition into 15-second Recovery Breath:
+   * - Play bell.mp3
+   * - Return ambient.mp3 volume smoothly back to 0.30
+   */
+  public startRecoveryPhase(): void {
+    if (!this.enabled) return;
+    this.ensureElements();
+
+    this.playBell();
+
+    if (this.ambientEl && Platform.OS === 'web') {
+      try {
+        if (this.ambientEl.paused) {
+          this.ambientEl.muted = false;
+          this.ambientEl.loop = true;
+          this.ambientEl.volume = AMBIENT_RETENTION_VOLUME;
+          const p = this.ambientEl.play();
+          if (p && typeof p.catch === 'function') {
+            p.catch(() => {});
+          }
+        }
+        this.fadeAmbientVolume(AMBIENT_NORMAL_VOLUME, 650);
+      } catch {}
+    }
+  }
+
+  public stopRetentionHold(): void {
+    this.stopAmbient();
+  }
+
+  /**
+   * 3a. Soft rhythmic pulse / gentle clock tick every 1 second during retention hold
+   * Synthesized softly via Web Audio API so user hears active countdown with eyes closed.
+   */
+  public playRetentionTick(): void {
+    if (!this.enabled || Platform.OS !== 'web') return;
+    try {
+      const ctx = this.getAudioContext();
+      if (!ctx) return;
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      // Gentle warm wooden clock tick (subtle pitch drop 280 -> 140 Hz in 38ms)
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(280, now);
+      osc.frequency.exponentialRampToValueAtTime(140, now + 0.038);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.055, now + 0.006);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(now);
+      osc.stop(now + 0.06);
+    } catch {}
+  }
+
+  /**
+   * 3b. Every 30-second milestone chime during retention (soft pleasant singing bowl harmonic)
+   */
+  public playMilestoneChime(): void {
+    if (!this.enabled || Platform.OS !== 'web') return;
+    try {
+      const ctx = this.getAudioContext();
+      if (!ctx) return;
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+
+      const now = ctx.currentTime;
+      const freqs = [432, 648, 864];
+      const weights = [0.09, 0.04, 0.02];
+
+      freqs.forEach((f, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f, now);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(weights[idx], now + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.4);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start(now);
+        osc.stop(now + 2.45);
+      });
+    } catch {}
+  }
+
+  /**
+   * 4b. Soft release chime at 0s of 15s recovery signalling full exhale & round completion
+   */
+  public playSoftReleaseChime(): void {
+    if (!this.enabled || Platform.OS !== 'web') return;
+    try {
+      const ctx = this.getAudioContext();
+      if (!ctx) return;
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+
+      const now = ctx.currentTime;
+      const notes = [
+        { freq: 528, delay: 0, dur: 1.8 },
+        { freq: 432, delay: 0.22, dur: 2.4 },
+      ];
+
+      notes.forEach(({ freq, delay, dur }) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const start = now + delay;
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, start);
+
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.linearRampToValueAtTime(0.08, start + 0.05);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start(start);
+        osc.stop(start + dur + 0.05);
+      });
+    } catch {}
   }
 }
 

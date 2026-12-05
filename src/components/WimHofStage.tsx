@@ -66,6 +66,7 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
     selectedTarget,
     retentionSecondsLeft,
     retentionElapsedSeconds,
+    retentionMilestoneText,
     recoverySecondsLeft,
     roundHistory,
     restSecondsLeft,
@@ -445,7 +446,7 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
                   : formatTime(retentionElapsedSeconds)}
               </Text>
               <Text style={[styles.hudSubPhaseLabel, { color: accent }]}>
-                Затримка
+                {retentionMilestoneText || 'Затримка'}
               </Text>
               <Text style={styles.hudInstruction}>
                 Затримайте дихання. Розслабте тіло

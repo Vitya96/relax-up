@@ -1,12 +1,12 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { BreathPhase } from '../types/breathing';
-import { audioPlayer } from '../utils/audioPlayer';
+import { audioPlayer, AMBIENT_NORMAL_VOLUME } from '../utils/audioPlayer';
 import { safeHaptic } from '../utils/haptics';
 
 export function useSoundEngine() {
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [ambientEnabled, setAmbientEnabled] = useState(true);
-  const [ambientVolume, setAmbientVolume] = useState(0.25);
+  const [ambientVolume, setAmbientVolume] = useState(AMBIENT_NORMAL_VOLUME);
 
   const ambientEnabledRef = useRef(ambientEnabled);
 

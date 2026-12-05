@@ -9,7 +9,7 @@ import {
   cancelAnimation,
 } from 'react-native-reanimated';
 import { WimHofPhase, RetentionTarget, RoundResult } from '../types/wimHof';
-import { audioPlayer } from '../utils/audioPlayer';
+import { audioPlayer, AMBIENT_NORMAL_VOLUME } from '../utils/audioPlayer';
 import { safeHaptic } from '../utils/haptics';
 
 export const TOTAL_BREATHS_PER_ROUND = 30;
@@ -45,6 +45,25 @@ export function getProgressiveTarget(round: number): RetentionTarget {
   }
 }
 
+function formatMilestoneMessage(seconds: number, isRemaining: boolean): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+
+  if (mins === 0) {
+    return isRemaining ? `Залишилось ${secs} секунд` : `Пройшло ${secs} секунд`;
+  }
+  if (secs === 0) {
+    if (mins === 1) {
+      return isRemaining ? 'Залишилась 1 хвилина' : 'Пройшла 1 хвилина';
+    }
+    const unit = mins >= 2 && mins <= 4 ? 'хвилини' : 'хвилин';
+    return isRemaining ? `Залишилось ${mins} ${unit}` : `Пройшло ${mins} ${unit}`;
+  }
+  return isRemaining
+    ? `Залишилось ${mins} хв ${secs} с`
+    : `Пройшло ${mins} хв ${secs} с`;
+}
+
 export function useWimHofEngine() {
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [totalRounds, setTotalRounds] = useState<number>(3);
@@ -60,11 +79,12 @@ export function useWimHofEngine() {
   const activeTarget: RetentionTarget =
     selectedTarget !== null ? selectedTarget : getProgressiveTarget(currentRound);
 
-  // Retention timing
+  // Retention timing & 30s milestone notice
   const [retentionSecondsLeft, setRetentionSecondsLeft] = useState<number>(
     activeTarget > 0 ? activeTarget : 0
   );
   const [retentionElapsedSeconds, setRetentionElapsedSeconds] = useState<number>(0);
+  const [retentionMilestoneText, setRetentionMilestoneText] = useState<string | null>(null);
 
   // Recovery & summary timing
   const [recoverySecondsLeft, setRecoverySecondsLeft] = useState<number>(RECOVERY_DURATION_S);
@@ -83,6 +103,7 @@ export function useWimHofEngine() {
   const retentionTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const recoveryTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const restTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const milestoneClearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Synchronous State refs
   const isPlayingRef = useRef<boolean>(false);
@@ -131,6 +152,10 @@ export function useWimHofEngine() {
       clearInterval(restTimerRef.current);
       restTimerRef.current = null;
     }
+    if (milestoneClearTimerRef.current) {
+      clearTimeout(milestoneClearTimerRef.current);
+      milestoneClearTimerRef.current = null;
+    }
   }, []);
 
   const advanceToNextRoundRef = useRef<() => void>(() => {});
@@ -139,7 +164,7 @@ export function useWimHofEngine() {
   // 1. Recovery Breath Phase (15s Hold on full inhale)
   const startRecoveryPhase = useCallback(() => {
     clearAllTimers();
-    audioPlayer.stopRetentionHold();
+    setRetentionMilestoneText(null);
 
     const finalElapsed = retentionElapsedRef.current;
     const currentTarget = activeTargetRef.current;
@@ -161,8 +186,8 @@ export function useWimHofEngine() {
 
     safeHaptic.phaseChange('inhale', true);
 
-    // Trigger bell.mp3 on the 15-second recovery breath
-    audioPlayer.playBell();
+    // Clear bell.mp3 chime + return ambient.mp3 volume back to 0.30
+    audioPlayer.startRecoveryPhase();
 
     cancelAnimation(breathScale);
     cancelAnimation(phaseProgress);
@@ -191,8 +216,8 @@ export function useWimHofEngine() {
           clearAllTimers();
           safeHaptic.completed(true);
 
-          // Trigger bell.mp3 on 15s recovery completion
-          audioPlayer.playBell();
+          // Soft release chime at 0s signaling full exhale and round completion
+          audioPlayer.playSoftReleaseChime();
 
           breathScale.set(
             withTiming(1.0, {
@@ -203,6 +228,7 @@ export function useWimHofEngine() {
           glowOpacity.set(withTiming(0.35, { duration: 1400 }));
 
           if (currentRoundRef.current >= totalRoundsRef.current) {
+            audioPlayer.stopAmbient();
             phaseRef.current = 'sessionComplete';
             setPhase('sessionComplete');
             isPlayingRef.current = false;
@@ -248,10 +274,11 @@ export function useWimHofEngine() {
     retentionElapsedRef.current = 0;
     setRetentionElapsedSeconds(0);
     setRetentionSecondsLeft(targetSec > 0 ? targetSec : 0);
+    setRetentionMilestoneText(null);
 
     safeHaptic.phaseChange('holdOut', true);
 
-    // Trigger bell.mp3 and start looped ambient.mp3 (volume: 0.25)
+    // Play bell.mp3 & seamlessly duck ambient.mp3 from 0.30 down to 0.10
     audioPlayer.startRetentionHold();
 
     cancelAnimation(breathScale);
@@ -296,17 +323,42 @@ export function useWimHofEngine() {
       setRetentionElapsedSeconds(elapsed);
 
       if (targetSec > 0) {
-        setRetentionSecondsLeft((prevLeft) => {
-          const nextLeft = prevLeft - 1;
-          if (nextLeft <= 0) {
-            stopRetention();
-            return 0;
-          }
-          return nextLeft;
-        });
+        const remaining = targetSec - elapsed;
+        setRetentionSecondsLeft(Math.max(0, remaining));
+
+        if (remaining <= 0) {
+          stopRetention();
+          return;
+        }
+
+        // Soft rhythmic tick every second
+        audioPlayer.playRetentionTick();
+
+        // Every 30-second interval milestone notification
+        if (elapsed % 30 === 0) {
+          audioPlayer.playMilestoneChime();
+          setRetentionMilestoneText(formatMilestoneMessage(remaining, true));
+          if (milestoneClearTimerRef.current) clearTimeout(milestoneClearTimerRef.current);
+          milestoneClearTimerRef.current = setTimeout(() => {
+            setRetentionMilestoneText(null);
+          }, 4000);
+        }
       } else {
+        // Free mode
         if (elapsed >= MAX_FREE_RETENTION_SECONDS) {
           stopRetention();
+          return;
+        }
+
+        audioPlayer.playRetentionTick();
+
+        if (elapsed % 30 === 0) {
+          audioPlayer.playMilestoneChime();
+          setRetentionMilestoneText(formatMilestoneMessage(elapsed, false));
+          if (milestoneClearTimerRef.current) clearTimeout(milestoneClearTimerRef.current);
+          milestoneClearTimerRef.current = setTimeout(() => {
+            setRetentionMilestoneText(null);
+          }, 4000);
         }
       }
     }, 1000);
@@ -332,18 +384,12 @@ export function useWimHofEngine() {
       const isLastBreath = count >= TOTAL_BREATHS_PER_ROUND;
 
       if (subPhase === 'inhale') {
-        // Spring animation on counter number
         counterScale.set(1.14);
         counterScale.set(withSpring(1.0, { damping: 14, stiffness: 180 }));
 
-        // Trigger inhale.mp3 at the start of each Inhale phase
+        // Balanced inhale.mp3 playback (volume: 0.85)
         audioPlayer.playInhale(INHALE_DURATION_MS / 1000);
         safeHaptic.phaseChange('inhale', true);
-
-        // Trigger bell.mp3 on the 30th breath
-        if (isLastBreath) {
-          audioPlayer.playBell();
-        }
 
         breathScale.set(
           withTiming(1.65, {
@@ -364,7 +410,7 @@ export function useWimHofEngine() {
           runBreathStepRef.current(count, 'exhale');
         }, INHALE_DURATION_MS);
       } else {
-        // Trigger exhale.mp3 at the start of each Exhale phase
+        // Balanced exhale.mp3 playback (volume: 0.85)
         audioPlayer.playExhale(EXHALE_DURATION_MS / 1000);
         safeHaptic.phaseChange('exhale', true);
 
@@ -385,6 +431,7 @@ export function useWimHofEngine() {
 
         hyperventilationTimerRef.current = setTimeout(() => {
           if (isLastBreath) {
+            // Exhale #30 completes -> transitions immediately into Retention with bell + ambient duck
             startRetentionPhase();
           } else {
             runBreathStepRef.current(count + 1, 'inhale');
@@ -399,11 +446,14 @@ export function useWimHofEngine() {
     runBreathStepRef.current = runBreathStep;
   }, [runBreathStep]);
 
-  // Start Hyperventilation phase
+  // Start Hyperventilation phase + start ambient.mp3 at 0.30 volume
   const startHyperventilation = useCallback(
     (initialCount: number = 1, initialSubPhase: 'inhale' | 'exhale' = 'inhale') => {
       clearAllTimers();
-      audioPlayer.stopRetentionHold();
+      setRetentionMilestoneText(null);
+
+      // Start looped background ambient.mp3 immediately at calm 0.30 volume
+      audioPlayer.startAmbient(AMBIENT_NORMAL_VOLUME);
 
       isPlayingRef.current = true;
       setIsPlaying(true);
@@ -423,7 +473,6 @@ export function useWimHofEngine() {
   // Advance to next round
   const advanceToNextRound = useCallback(() => {
     clearAllTimers();
-    audioPlayer.stopRetentionHold();
     safeHaptic.selection(true);
 
     const nextRound = currentRoundRef.current + 1;
@@ -441,7 +490,7 @@ export function useWimHofEngine() {
   const resetSession = useCallback(() => {
     clearAllTimers();
     audioPlayer.stopActiveBreath();
-    audioPlayer.stopRetentionHold();
+    audioPlayer.stopAmbient();
     safeHaptic.selection(true);
 
     isPlayingRef.current = false;
@@ -456,6 +505,7 @@ export function useWimHofEngine() {
     setBreathSubPhase('inhale');
     retentionElapsedRef.current = 0;
     setRetentionElapsedSeconds(0);
+    setRetentionMilestoneText(null);
     const defaultRound1Target = selectedTarget !== null ? selectedTarget : getProgressiveTarget(1);
     setRetentionSecondsLeft(defaultRound1Target > 0 ? defaultRound1Target : 0);
     setRecoverySecondsLeft(RECOVERY_DURATION_S);
@@ -486,7 +536,7 @@ export function useWimHofEngine() {
   const togglePlayPause = useCallback(async () => {
     safeHaptic.selection(true);
 
-    // Pre-load & unlock HTML5 Audio elements on first user interaction (iOS Safari safe)
+    // Pre-load & unlock HTML5 Audio elements + Web Audio on user interaction
     await audioPlayer.unlockAudio();
 
     if (phaseRef.current === 'idle') {
@@ -495,6 +545,7 @@ export function useWimHofEngine() {
       if (isPlayingRef.current) {
         clearAllTimers();
         audioPlayer.stopActiveBreath();
+        audioPlayer.stopAmbient();
         isPlayingRef.current = false;
         setIsPlaying(false);
         cancelAnimation(breathScale);
@@ -509,9 +560,10 @@ export function useWimHofEngine() {
       stopRetention();
     } else if (phaseRef.current === 'recovery') {
       clearAllTimers();
-      audioPlayer.playBell();
+      audioPlayer.playSoftReleaseChime();
       safeHaptic.completed(true);
       if (currentRoundRef.current >= totalRoundsRef.current) {
+        audioPlayer.stopAmbient();
         phaseRef.current = 'sessionComplete';
         setPhase('sessionComplete');
         isPlayingRef.current = false;
@@ -570,7 +622,7 @@ export function useWimHofEngine() {
     return () => {
       clearAllTimers();
       audioPlayer.stopActiveBreath();
-      audioPlayer.stopRetentionHold();
+      audioPlayer.stopAmbient();
     };
   }, [clearAllTimers]);
 
@@ -585,6 +637,7 @@ export function useWimHofEngine() {
     selectedTarget,
     retentionSecondsLeft,
     retentionElapsedSeconds,
+    retentionMilestoneText,
     recoverySecondsLeft,
     roundHistory,
     restSecondsLeft,

@@ -66,7 +66,7 @@ export const SessionResultModal: React.FC<SessionResultModalProps> = ({
         await navigator.share(shareData);
         return;
       } catch {
-        // User cancelled or share sheet rejected; fall through cleanly
+        // User cancelled
       }
     }
 
@@ -95,35 +95,43 @@ export const SessionResultModal: React.FC<SessionResultModalProps> = ({
       onRequestClose={onRestart}
     >
       <View style={styles.backdrop}>
-        <View style={styles.card}>
-          {/* Decorative Sparkle Crown */}
+        <View
+          style={[
+            styles.card,
+            Platform.OS === 'web'
+              ? ({
+                  backdropFilter: 'blur(28px)',
+                  WebkitBackdropFilter: 'blur(28px)',
+                  boxShadow: '0 24px 60px rgba(0, 0, 0, 0.65)',
+                } as any)
+              : null,
+          ]}
+        >
           <View style={styles.iconCircle}>
             <LinearGradient
-              colors={['#60A5FA', '#2563EB']}
+              colors={['rgba(232, 213, 181, 0.28)', 'rgba(19, 78, 74, 0.55)']}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={StyleSheet.absoluteFill}
             />
-            <Svg width={28} height={28} viewBox="0 0 24 24" fill="none">
+            <Svg width={26} height={26} viewBox="0 0 24 24" fill="none">
               <Path
                 d="M12 2L14.8 8.6L22 9.3L16.5 14L18.2 21L12 17.3L5.8 21L7.5 14L2 9.3L9.2 8.6L12 2Z"
-                fill="#FFFFFF"
+                fill="#E8D5B5"
               />
             </Svg>
           </View>
 
           <Text style={styles.heading}>Чудова практика!</Text>
           <Text style={styles.subheading}>
-            {totalRounds} {roundsWord} завершено • Відмінна оксигенація
+            {totalRounds} {roundsWord} завершено • Глибока ясність
           </Text>
 
-          {/* Best Retention Time Highlight */}
           <View style={styles.metricBox}>
             <Text style={styles.metricLabel}>🔥 Час затримки</Text>
             <Text style={styles.metricValue}>{formattedTime} хв</Text>
           </View>
 
-          {/* Round Breakdown Chips */}
           {roundHistory.length > 0 && (
             <View style={styles.roundsRow}>
               {roundHistory.map((item, idx) => (
@@ -137,43 +145,49 @@ export const SessionResultModal: React.FC<SessionResultModalProps> = ({
             </View>
           )}
 
-          {/* Primary Share Action Button */}
           <TouchableOpacity
             activeOpacity={0.85}
             onPress={handleShare}
-            style={styles.shareButton}
+            style={[
+              styles.shareButton,
+              Platform.OS === 'web'
+                ? ({
+                    boxShadow: '0 0 30px rgba(94, 234, 212, 0.22)',
+                  } as any)
+                : null,
+            ]}
           >
             <LinearGradient
-              colors={['#2563EB', '#1D4ED8']}
+              colors={['rgba(94, 234, 212, 0.25)', 'rgba(19, 78, 74, 0.72)']}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={styles.shareGradient}
             >
               <Svg
-                width={18}
-                height={18}
+                width={17}
+                height={17}
                 viewBox="0 0 24 24"
                 fill="none"
                 style={{ marginRight: 8 }}
               >
-                <Circle cx="18" cy="5" r="3" stroke="#FFFFFF" strokeWidth="2.2" />
-                <Circle cx="6" cy="12" r="3" stroke="#FFFFFF" strokeWidth="2.2" />
-                <Circle cx="18" cy="19" r="3" stroke="#FFFFFF" strokeWidth="2.2" />
+                <Circle cx="18" cy="5" r="3" stroke="#F7F8FA" strokeWidth="1.9" />
+                <Circle cx="6" cy="12" r="3" stroke="#F7F8FA" strokeWidth="1.9" />
+                <Circle cx="18" cy="19" r="3" stroke="#F7F8FA" strokeWidth="1.9" />
                 <Line
                   x1="8.59"
                   y1="13.51"
                   x2="15.42"
                   y2="17.49"
-                  stroke="#FFFFFF"
-                  strokeWidth="2.2"
+                  stroke="#F7F8FA"
+                  strokeWidth="1.9"
                 />
                 <Line
                   x1="15.41"
                   y1="6.51"
                   x2="8.59"
                   y2="10.49"
-                  stroke="#FFFFFF"
-                  strokeWidth="2.2"
+                  stroke="#F7F8FA"
+                  strokeWidth="1.9"
                 />
               </Svg>
               <Text style={styles.shareButtonText}>
@@ -182,7 +196,6 @@ export const SessionResultModal: React.FC<SessionResultModalProps> = ({
             </LinearGradient>
           </TouchableOpacity>
 
-          {/* Secondary Restart Button */}
           <TouchableOpacity
             activeOpacity={0.78}
             onPress={() => {
@@ -202,7 +215,7 @@ export const SessionResultModal: React.FC<SessionResultModalProps> = ({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.42)',
+    backgroundColor: 'rgba(4, 7, 12, 0.78)',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 20,
@@ -211,42 +224,39 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 360,
     borderRadius: 28,
-    backgroundColor: 'rgba(255, 255, 255, 0.94)',
+    backgroundColor: 'rgba(15, 23, 38, 0.90)',
     borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.95)',
+    borderColor: 'rgba(255, 255, 255, 0.14)',
     paddingHorizontal: 22,
     paddingVertical: 26,
     alignItems: 'center',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 14 },
-    shadowOpacity: 0.22,
-    shadowRadius: 30,
-    elevation: 18,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 18 },
+    shadowOpacity: 0.55,
+    shadowRadius: 34,
+    elevation: 20,
   },
   iconCircle: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(232, 213, 181, 0.45)',
     marginBottom: 14,
-    shadowColor: '#2563EB',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35,
-    shadowRadius: 12,
-    elevation: 8,
   },
   heading: {
-    fontSize: 24,
-    fontWeight: '800',
+    fontSize: 23,
+    fontWeight: '700',
     color: NATURE_THEME.colors.textPrimary,
     textAlign: 'center',
-    letterSpacing: 0.2,
+    letterSpacing: 0.4,
   },
   subheading: {
-    fontSize: 12.5,
-    fontWeight: '600',
+    fontSize: 12,
+    fontWeight: '500',
     color: NATURE_THEME.colors.textSecondary,
     textAlign: 'center',
     marginTop: 4,
@@ -257,22 +267,23 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     paddingHorizontal: 16,
     borderRadius: 18,
-    backgroundColor: 'rgba(239, 246, 255, 0.9)',
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
     borderWidth: 1,
-    borderColor: 'rgba(147, 197, 253, 0.65)',
+    borderColor: 'rgba(232, 213, 181, 0.28)',
     alignItems: 'center',
     marginBottom: 14,
   },
   metricLabel: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#1E40AF',
+    fontSize: 12,
+    fontWeight: '600',
+    color: NATURE_THEME.colors.champagneGold,
+    letterSpacing: 0.6,
     marginBottom: 4,
   },
   metricValue: {
     fontSize: 32,
-    fontWeight: '800',
-    color: '#1E3A8A',
+    fontWeight: '300',
+    color: '#F7F8FA',
     fontVariant: ['tabular-nums'],
     letterSpacing: -0.5,
   },
@@ -290,31 +301,28 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: NATURE_THEME.radius.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
     borderWidth: 1,
-    borderColor: 'rgba(203, 213, 225, 0.7)',
+    borderColor: 'rgba(255, 255, 255, 0.09)',
   },
   roundPillLabel: {
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '500',
     color: NATURE_THEME.colors.textSecondary,
   },
   roundPillTime: {
     fontSize: 11.5,
     fontWeight: '700',
-    color: NATURE_THEME.colors.textPrimary,
+    color: NATURE_THEME.colors.champagneGold,
     fontVariant: ['tabular-nums'],
   },
   shareButton: {
     width: '100%',
-    height: 50,
+    height: 48,
     borderRadius: NATURE_THEME.radius.pill,
     overflow: 'hidden',
-    shadowColor: '#2563EB',
-    shadowOffset: { width: 0, height: 5 },
-    shadowOpacity: 0.35,
-    shadowRadius: 12,
-    elevation: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(94, 234, 212, 0.4)',
     marginBottom: 10,
   },
   shareGradient: {
@@ -324,24 +332,24 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   shareButtonText: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#FFFFFF',
+    fontSize: 14.5,
+    fontWeight: '700',
+    color: '#F7F8FA',
     letterSpacing: 0.3,
   },
   restartButton: {
     width: '100%',
     height: 44,
     borderRadius: NATURE_THEME.radius.pill,
-    backgroundColor: 'rgba(241, 245, 249, 0.9)',
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
     borderWidth: 1,
-    borderColor: 'rgba(203, 213, 225, 0.7)',
+    borderColor: 'rgba(255, 255, 255, 0.09)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   restartButtonText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: NATURE_THEME.colors.textPrimary,
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: NATURE_THEME.colors.textSecondary,
   },
 });

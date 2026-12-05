@@ -5,9 +5,11 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
+  Platform,
 } from 'react-native';
 import { SharedValue } from 'react-native-reanimated';
-import Svg, { Polygon, Rect } from 'react-native-svg';
+import { LinearGradient } from 'expo-linear-gradient';
+import Svg, { Polygon, Line } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { BreathingPattern, PhaseConfig } from '../types/breathing';
 import { BREATHING_PATTERNS } from '../constants/patterns';
@@ -53,93 +55,74 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
     onSelectPattern(p);
   };
 
-  const isHoldPhase =
-    isActive &&
-    (currentPhaseConfig?.phase === 'holdIn' || currentPhaseConfig?.phase === 'holdOut');
+  const isHoldEmpty =
+    isActive && currentPhaseConfig?.phase === 'holdOut';
 
   const vesselLiquidColors: [string, string, string] =
     pattern.id === 'relax-478'
-      ? ['#FBCFE8', '#F472B6', '#BE185D']
-      : ['#A7F3D0', '#34D399', '#0F766E'];
+      ? ['#E8D5B5', '#B7791F', '#451A03']
+      : ['#8AE3C3', '#0F766E', '#134E4A'];
 
   return (
     <View style={styles.container}>
-      {/* 1. Minimalist Technique Switcher Pills */}
-      <View style={styles.switcherContainer}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.switcherScroll}
+      {/* 1. Floating Glassmorphic Segmented Technique Selector */}
+      <View style={styles.switcherOuter}>
+        <View
+          style={[
+            styles.segmentedBar,
+            Platform.OS === 'web'
+              ? ({
+                  backdropFilter: 'blur(16px)',
+                  WebkitBackdropFilter: 'blur(16px)',
+                } as any)
+              : null,
+          ]}
         >
-          {BREATHING_PATTERNS.map((p) => {
-            const isSelected = p.id === pattern.id;
-            return (
-              <TouchableOpacity
-                key={p.id}
-                activeOpacity={0.78}
-                onPress={() => handlePatternChange(p)}
-                style={[
-                  styles.techniquePill,
-                  isSelected && {
-                    backgroundColor: 'rgba(255, 255, 255, 0.92)',
-                    borderColor: p.theme.accent,
-                    shadowColor: p.theme.accent,
-                    shadowOffset: { width: 0, height: 2 },
-                    shadowOpacity: 0.25,
-                    shadowRadius: 8,
-                  },
-                ]}
-              >
-                {isSelected && (
-                  <View
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.switcherScroll}
+          >
+            {BREATHING_PATTERNS.map((p) => {
+              const isSelected = p.id === pattern.id;
+              return (
+                <TouchableOpacity
+                  key={p.id}
+                  activeOpacity={0.78}
+                  onPress={() => handlePatternChange(p)}
+                  style={[
+                    styles.segmentTab,
+                    isSelected && styles.segmentTabActive,
+                  ]}
+                >
+                  <Text
                     style={[
-                      styles.pillDot,
-                      { backgroundColor: p.theme.accent },
+                      styles.segmentTabText,
+                      isSelected && styles.segmentTabTextActive,
                     ]}
-                  />
-                )}
-                <Text
-                  style={[
-                    styles.pillText,
-                    {
-                      color: isSelected
-                        ? NATURE_THEME.colors.textPrimary
-                        : NATURE_THEME.colors.textSecondary,
-                    },
-                    isSelected && styles.pillTextActive,
-                  ]}
-                >
-                  {p.name}
-                </Text>
-                <Text
-                  style={[
-                    styles.pillRatio,
-                    {
-                      color: isSelected
-                        ? p.theme.accent
-                        : NATURE_THEME.colors.textMuted,
-                    },
-                  ]}
-                >
-                  {p.ratio}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+                  >
+                    {p.name}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        </View>
       </View>
 
-      {/* 2. Sleek Filling Glass / Vessel Visual */}
+      {/* 2. Luxury Frosted Glass Breathing Capsule */}
       <VesselStage
         liquidLevel={liquidLevel}
         glowOpacity={glowOpacity}
         accentColor={accent}
         accentGlow={accentGlow}
-        isRetention={isHoldPhase && currentPhaseConfig?.phase === 'holdOut'}
+        isRetention={isHoldEmpty}
         primaryText={isActive && currentPhaseConfig ? `${phaseSecondsLeft}` : pattern.ratio}
         secondaryText={isActive ? 'с' : undefined}
         phaseLabel={
-          isActive && currentPhaseConfig ? currentPhaseConfig.label : pattern.name
+          isActive && currentPhaseConfig
+            ? currentPhaseConfig.label.toUpperCase()
+            : pattern.name.toUpperCase()
         }
         instructionText={
           isActive && currentPhaseConfig
@@ -149,9 +132,8 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
         liquidColors={vesselLiquidColors}
       />
 
-      {/* 3. Minimalist Controls Row */}
+      {/* 3. Luxury Controls Row */}
       <View style={styles.controlsRow}>
-        {/* Reset button */}
         <TouchableOpacity
           activeOpacity={0.7}
           onPress={() => {
@@ -161,10 +143,13 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
           style={styles.actionButton}
           accessibilityLabel="Скинути таймер"
         >
-          <Ionicons name="refresh-outline" size={21} color={NATURE_THEME.colors.textPrimary} />
+          <Ionicons
+            name="refresh-outline"
+            size={20}
+            color={NATURE_THEME.colors.textSecondary}
+          />
         </TouchableOpacity>
 
-        {/* Master Play / Pause Button */}
         <TouchableOpacity
           activeOpacity={0.85}
           onPress={() => {
@@ -173,60 +158,111 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
           }}
           style={[
             styles.playButton,
-            {
-              backgroundColor: accent,
-              shadowColor: accent,
-            },
+            Platform.OS === 'web'
+              ? ({
+                  boxShadow: '0 0 35px rgba(94, 234, 212, 0.25)',
+                  backdropFilter: 'blur(20px)',
+                  WebkitBackdropFilter: 'blur(20px)',
+                } as any)
+              : null,
           ]}
           accessibilityLabel={isActive ? 'Пауза' : 'Почати дихання'}
         >
-          <Svg width={34} height={34} viewBox="0 0 36 36">
+          <LinearGradient
+            colors={[
+              'rgba(255, 255, 255, 0.14)',
+              'rgba(19, 78, 74, 0.36)',
+              'rgba(255, 255, 255, 0.04)',
+            ]}
+            start={{ x: 0.2, y: 0 }}
+            end={{ x: 0.8, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+
+          <Svg width={28} height={28} viewBox="0 0 28 28">
             {isActive ? (
               <>
-                <Rect x="9" y="7" width="5.5" height="22" rx="2" fill="#FFFFFF" />
-                <Rect x="21.5" y="7" width="5.5" height="22" rx="2" fill="#FFFFFF" />
+                <Line
+                  x1="10"
+                  y1="6.5"
+                  x2="10"
+                  y2="21.5"
+                  stroke="#F7F8FA"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
+                <Line
+                  x1="18"
+                  y1="6.5"
+                  x2="18"
+                  y2="21.5"
+                  stroke="#F7F8FA"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
               </>
             ) : (
-              <Polygon points="12,7 28,18 12,29" fill="#FFFFFF" />
+              <Polygon
+                points="9.5,6 22,14 9.5,22"
+                fill="rgba(247, 248, 250, 0.12)"
+                stroke="#F7F8FA"
+                strokeWidth="1.8"
+                strokeLinejoin="round"
+              />
             )}
           </Svg>
         </TouchableOpacity>
 
-        {/* Sound Ambience Toggle Button */}
         <TouchableOpacity
           activeOpacity={0.7}
           onPress={onToggleAmbient}
           style={[
             styles.actionButton,
             ambientEnabled && {
-              borderColor: accent,
-              backgroundColor: 'rgba(255, 255, 255, 0.9)',
+              borderColor: 'rgba(138, 227, 195, 0.35)',
+              backgroundColor: 'rgba(138, 227, 195, 0.08)',
             },
           ]}
           accessibilityLabel="Перемкнути фоновий звук"
         >
           <Ionicons
             name={ambientEnabled ? 'leaf' : 'leaf-outline'}
-            size={21}
-            color={ambientEnabled ? accent : NATURE_THEME.colors.textPrimary}
+            size={19}
+            color={
+              ambientEnabled
+                ? NATURE_THEME.colors.auroraMint
+                : NATURE_THEME.colors.textMuted
+            }
           />
         </TouchableOpacity>
       </View>
 
-      {/* 4. Frosted Glass Description Card */}
+      {/* 4. Dark Glass Bottom Info Card */}
       <View style={styles.cardContainer}>
-        <View style={styles.descriptionCard}>
+        <View
+          style={[
+            styles.descriptionCard,
+            Platform.OS === 'web'
+              ? ({
+                  backdropFilter: 'blur(20px)',
+                  WebkitBackdropFilter: 'blur(20px)',
+                } as any)
+              : null,
+          ]}
+        >
           <View style={styles.cardTopRow}>
             <View style={styles.cardTitleWrap}>
               <Text style={styles.cardTechniqueTitle}>{pattern.name}</Text>
-              <Text style={[styles.cardTagline, { color: accent }]}>{pattern.tagline}</Text>
+              <Text style={[styles.cardTagline, { color: accent }]}>
+                {pattern.tagline}
+              </Text>
             </View>
             <View
               style={[
                 styles.badgePill,
                 {
                   backgroundColor: pattern.theme.badgeBg,
-                  borderColor: pattern.theme.accent,
+                  borderColor: 'rgba(255, 255, 255, 0.12)',
                 },
               ]}
             >
@@ -242,10 +278,10 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
 
           {isActive && (
             <View style={styles.cycleChip}>
-              <Ionicons name="sparkles" size={13} color={accent} />
-              <Text style={[styles.cycleText, { color: NATURE_THEME.colors.textSecondary }]}>
+              <Ionicons name="sparkles" size={12} color={accent} />
+              <Text style={styles.cycleText}>
                 Завершено циклів:{' '}
-                <Text style={{ color: NATURE_THEME.colors.textPrimary, fontWeight: '700' }}>
+                <Text style={{ color: NATURE_THEME.colors.champagneGold, fontWeight: '700' }}>
                   {cycleCount}
                 </Text>
               </Text>
@@ -264,48 +300,40 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 6,
   },
-  switcherContainer: {
+  switcherOuter: {
     width: '100%',
+    paddingHorizontal: 14,
     paddingVertical: 2,
   },
-  switcherScroll: {
-    paddingHorizontal: 16,
-    gap: 8,
-    alignItems: 'center',
-  },
-  techniquePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: 42,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: NATURE_THEME.radius.pill,
-    backgroundColor: NATURE_THEME.colors.cardBg,
+  segmentedBar: {
+    backgroundColor: NATURE_THEME.colors.glassSegmentBg,
     borderWidth: 1,
-    borderColor: NATURE_THEME.colors.cardBorder,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
-    gap: 6,
+    borderColor: NATURE_THEME.colors.glassSegmentBorder,
+    borderRadius: 30,
+    padding: 4,
   },
-  pillDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+  switcherScroll: {
+    gap: 4,
+    alignItems: 'center',
   },
-  pillText: {
+  segmentTab: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 24,
+    backgroundColor: 'transparent',
+  },
+  segmentTabActive: {
+    backgroundColor: NATURE_THEME.colors.glassActiveTab,
+  },
+  segmentTabText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '500',
+    color: 'rgba(255, 255, 255, 0.5)',
     letterSpacing: 0.2,
   },
-  pillTextActive: {
+  segmentTabTextActive: {
+    color: '#FFFFFF',
     fontWeight: '700',
-  },
-  pillRatio: {
-    fontSize: 11,
-    fontWeight: '600',
-    marginLeft: 2,
   },
   controlsRow: {
     flexDirection: 'row',
@@ -317,18 +345,14 @@ const styles = StyleSheet.create({
     gap: 28,
   },
   actionButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: NATURE_THEME.colors.cardBg,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
     borderWidth: 1,
-    borderColor: NATURE_THEME.colors.cardBorder,
+    borderColor: 'rgba(255, 255, 255, 0.09)',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
   },
   playButton: {
     width: 72,
@@ -336,9 +360,13 @@ const styles = StyleSheet.create({
     borderRadius: 36,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.45,
-    shadowRadius: 16,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.24)',
+    shadowColor: '#5EEAD4',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.28,
+    shadowRadius: 22,
     elevation: 10,
   },
   cardContainer: {
@@ -352,10 +380,6 @@ const styles = StyleSheet.create({
     borderColor: NATURE_THEME.colors.cardBorder,
     borderRadius: NATURE_THEME.radius.lg,
     padding: 13,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 14,
   },
   cardTopRow: {
     flexDirection: 'row',
@@ -367,15 +391,15 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   cardTechniqueTitle: {
-    fontSize: 14.5,
+    fontSize: 14,
     fontWeight: '700',
     color: NATURE_THEME.colors.textPrimary,
-    letterSpacing: 0.2,
+    letterSpacing: 0.3,
   },
   cardTagline: {
     fontSize: 11,
-    fontWeight: '600',
-    marginTop: 1,
+    fontWeight: '500',
+    marginTop: 2,
   },
   badgePill: {
     paddingHorizontal: 10,
@@ -385,12 +409,12 @@ const styles = StyleSheet.create({
   },
   badgeText: {
     fontSize: 10.5,
-    fontWeight: '700',
+    fontWeight: '600',
     letterSpacing: 0.3,
   },
   cardDescriptionText: {
-    fontSize: 12,
-    fontWeight: '500',
+    fontSize: 11.5,
+    fontWeight: '400',
     color: NATURE_THEME.colors.textSecondary,
     lineHeight: 17,
   },
@@ -401,10 +425,11 @@ const styles = StyleSheet.create({
     marginTop: 8,
     paddingTop: 6,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(0, 0, 0, 0.06)',
+    borderTopColor: 'rgba(255, 255, 255, 0.06)',
   },
   cycleText: {
-    fontSize: 11.5,
-    fontWeight: '600',
+    fontSize: 11,
+    fontWeight: '500',
+    color: NATURE_THEME.colors.textSecondary,
   },
 });

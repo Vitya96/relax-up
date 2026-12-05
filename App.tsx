@@ -6,10 +6,10 @@ import {
   Platform,
   TouchableWithoutFeedback,
   TouchableOpacity,
-  ImageBackground,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 
 import { DEFAULT_PATTERN } from './src/constants/patterns';
@@ -26,7 +26,6 @@ import { safeHaptic } from './src/utils/haptics';
 export default function App() {
   const [pattern, setPattern] = useState<BreathingPattern>(DEFAULT_PATTERN);
 
-  // Sound Engine (human breath acoustics & harmonic chimes)
   const {
     soundEnabled,
     ambientEnabled,
@@ -36,7 +35,6 @@ export default function App() {
     syncAmbientPlayback,
   } = useSoundEngine();
 
-  // Phase change callback for standard techniques: haptics & synchronized human breath audio
   const handlePhaseChange = useCallback(
     (phase: BreathPhase, duration: number) => {
       safeHaptic.phaseChange(phase, true);
@@ -45,14 +43,12 @@ export default function App() {
     [playPhaseAudio]
   );
 
-  // Session completion callback
   const handleSessionComplete = useCallback(() => {
     safeHaptic.completed(true);
     audioPlayer.stopActiveBreath();
     syncAmbientPlayback(false);
   }, [syncAmbientPlayback]);
 
-  // Breathing Engine (for standard patterns: Box, 4-7-8, 4-6)
   const {
     isActive,
     currentPhaseConfig,
@@ -69,7 +65,6 @@ export default function App() {
     onSessionComplete: handleSessionComplete,
   });
 
-  // Sync ambient soundscape with active standard breathing session
   useEffect(() => {
     if (pattern.id === 'wim-hof') {
       syncAmbientPlayback(false);
@@ -91,7 +86,6 @@ export default function App() {
     togglePlayPause();
   }, [isActive, togglePlayPause]);
 
-  // Handle technique selection
   const handleSelectTechnique = useCallback(
     (newPattern: BreathingPattern) => {
       audioPlayer.stopActiveBreath();
@@ -102,16 +96,18 @@ export default function App() {
     [selectPattern]
   );
 
-  // Unlock HTML5 Audio elements on first user interaction (iOS Safari safe)
   const handleTouchUnlock = useCallback(() => {
     audioPlayer.unlockAudio();
   }, []);
 
-  // Configure iOS Safari PWA standalone fullscreen tags on Web
+  // Configure Dark Wellness iOS Safari PWA tags on Web
   useEffect(() => {
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
-      const addMeta = (name: string, content: string) => {
-        if (!document.querySelector(`meta[name="${name}"]`)) {
+      const upsertMeta = (name: string, content: string) => {
+        const existing = document.querySelector(`meta[name="${name}"]`);
+        if (existing) {
+          existing.setAttribute('content', content);
+        } else {
           const meta = document.createElement('meta');
           meta.name = name;
           meta.content = content;
@@ -119,11 +115,11 @@ export default function App() {
         }
       };
 
-      addMeta('apple-mobile-web-app-capable', 'yes');
-      addMeta('apple-mobile-web-app-status-bar-style', 'default');
-      addMeta('apple-mobile-web-app-title', 'RelaxUp');
-      addMeta('mobile-web-app-capable', 'yes');
-      addMeta('theme-color', '#FFF5EB');
+      upsertMeta('apple-mobile-web-app-capable', 'yes');
+      upsertMeta('apple-mobile-web-app-status-bar-style', 'black-translucent');
+      upsertMeta('apple-mobile-web-app-title', 'RelaxUp');
+      upsertMeta('mobile-web-app-capable', 'yes');
+      upsertMeta('theme-color', '#080B10');
     }
   }, []);
 
@@ -131,18 +127,21 @@ export default function App() {
     <SafeAreaProvider>
       <TouchableWithoutFeedback onPress={handleTouchUnlock}>
         <View style={styles.root}>
-          <StatusBar style="dark" />
+          <StatusBar style="light" />
 
-          {/* Background Image: Pastel Cosmic-Aura Artwork */}
-          <ImageBackground
-            source={require('./assets/images/bg-aura.jpg')}
-            resizeMode="cover"
+          {/* Ultra-Deep Cosmic Obsidian / Sapphire Gradient */}
+          <LinearGradient
+            colors={[
+              NATURE_THEME.colors.bgObsidian,
+              NATURE_THEME.colors.bgIndigo,
+              NATURE_THEME.colors.bgMoss,
+            ]}
+            start={{ x: 0.15, y: 0 }}
+            end={{ x: 0.85, y: 1 }}
             style={StyleSheet.absoluteFill}
-          >
-            <View style={styles.tintOverlay} />
-          </ImageBackground>
+          />
 
-          {/* Living Pulsing Halo & Floating Light Spores */}
+          {/* Subtle Blurred Radial Aura Orbs */}
           <AbstractCanvas
             accentColor={pattern.theme.accent}
             accentGlow={pattern.theme.accentGlow}
@@ -150,7 +149,7 @@ export default function App() {
           />
 
           <SafeAreaView style={styles.safeArea}>
-            {/* Top Bar: Brand & Audio Toggle */}
+            {/* Top Bar: Luminous Pearl Brand & Glass Sound Control */}
             <View style={styles.topHeader}>
               <View>
                 <Text style={styles.brandTitle}>RELAXUP</Text>
@@ -162,17 +161,18 @@ export default function App() {
                 onPress={toggleSound}
                 style={[
                   styles.topBadge,
-                  soundEnabled && {
-                    borderColor: pattern.theme.accent,
-                    backgroundColor: 'rgba(255, 255, 255, 0.88)',
-                  },
+                  soundEnabled && styles.topBadgeActive,
                 ]}
                 accessibilityLabel={soundEnabled ? 'Вимкнути звук' : 'Увімкнути звук'}
               >
                 <Ionicons
                   name={soundEnabled ? 'volume-high-outline' : 'volume-mute-outline'}
                   size={15}
-                  color={soundEnabled ? pattern.theme.accent : NATURE_THEME.colors.textMuted}
+                  color={
+                    soundEnabled
+                      ? NATURE_THEME.colors.champagneGold
+                      : NATURE_THEME.colors.textMuted
+                  }
                 />
                 <Text
                   style={[
@@ -217,11 +217,7 @@ export default function App() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: NATURE_THEME.colors.bgAura,
-  },
-  tintOverlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    backgroundColor: NATURE_THEME.colors.bgObsidian,
   },
   safeArea: {
     flex: 1,
@@ -238,17 +234,18 @@ const styles = StyleSheet.create({
     zIndex: 10,
   },
   brandTitle: {
-    fontSize: 17,
-    fontWeight: '800',
+    fontSize: 16,
+    fontWeight: '700',
     color: NATURE_THEME.colors.textPrimary,
-    letterSpacing: 3,
+    letterSpacing: 3.6,
   },
   brandSubtitle: {
-    fontSize: 9,
-    fontWeight: '700',
-    color: NATURE_THEME.colors.textSecondary,
-    letterSpacing: 1.8,
-    marginTop: 1,
+    fontSize: 8.5,
+    fontWeight: '600',
+    color: NATURE_THEME.colors.champagneGold,
+    letterSpacing: 2,
+    marginTop: 2,
+    opacity: 0.78,
   },
   topBadge: {
     flexDirection: 'row',
@@ -257,17 +254,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: NATURE_THEME.radius.pill,
-    backgroundColor: NATURE_THEME.colors.cardBg,
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
     borderWidth: 1,
-    borderColor: NATURE_THEME.colors.cardBorder,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  topBadgeActive: {
+    borderColor: 'rgba(232, 213, 181, 0.3)',
+    backgroundColor: 'rgba(255, 255, 255, 0.07)',
   },
   topBadgeText: {
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '600',
     color: NATURE_THEME.colors.textSecondary,
     letterSpacing: 0.2,
   },

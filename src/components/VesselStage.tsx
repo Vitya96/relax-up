@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { View, Text, StyleSheet, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, Dimensions, Platform } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -14,13 +14,12 @@ import { NATURE_THEME } from '../constants/theme';
 
 const { height } = Dimensions.get('window');
 
-// Responsive capsule height tailored for mobile 100dvh viewports
-export const VESSEL_WIDTH = 148;
-export const VESSEL_HEIGHT = Math.min(Math.max(height * 0.31, 210), 264);
-export const VESSEL_RADIUS = 42;
+export const VESSEL_WIDTH = 150;
+export const VESSEL_HEIGHT = Math.min(Math.max(height * 0.32, 224), 280);
+export const VESSEL_RADIUS = 48;
 
 interface VesselStageProps {
-  liquidLevel: SharedValue<number>; // 0.0 (empty) -> 1.0 (full)
+  liquidLevel: SharedValue<number>;
   glowOpacity: SharedValue<number>;
   counterScale?: SharedValue<number>;
   accentColor: string;
@@ -48,17 +47,16 @@ export const VesselStage: React.FC<VesselStageProps> = ({
   instructionText,
   liquidColors,
 }) => {
-  // Subtle internal pulse during retention & gentle meniscus ripple
   const corePulseScale = useSharedValue(1.0);
-  const corePulseOpacity = useSharedValue(0.35);
+  const corePulseOpacity = useSharedValue(0.28);
   const waveShift = useSharedValue(0);
 
   useEffect(() => {
     corePulseScale.set(
       withRepeat(
         withSequence(
-          withTiming(1.16, { duration: 1800, easing: Easing.inOut(Easing.sin) }),
-          withTiming(0.92, { duration: 1800, easing: Easing.inOut(Easing.sin) })
+          withTiming(1.18, { duration: 2000, easing: Easing.inOut(Easing.sin) }),
+          withTiming(0.92, { duration: 2000, easing: Easing.inOut(Easing.sin) })
         ),
         -1,
         true
@@ -68,8 +66,8 @@ export const VesselStage: React.FC<VesselStageProps> = ({
     corePulseOpacity.set(
       withRepeat(
         withSequence(
-          withTiming(0.85, { duration: 1800, easing: Easing.inOut(Easing.sin) }),
-          withTiming(0.3, { duration: 1800, easing: Easing.inOut(Easing.sin) })
+          withTiming(0.75, { duration: 2000, easing: Easing.inOut(Easing.sin) }),
+          withTiming(0.22, { duration: 2000, easing: Easing.inOut(Easing.sin) })
         ),
         -1,
         true
@@ -79,8 +77,8 @@ export const VesselStage: React.FC<VesselStageProps> = ({
     waveShift.set(
       withRepeat(
         withSequence(
-          withTiming(4, { duration: 1400, easing: Easing.inOut(Easing.sin) }),
-          withTiming(-4, { duration: 1400, easing: Easing.inOut(Easing.sin) })
+          withTiming(3, { duration: 1600, easing: Easing.inOut(Easing.sin) }),
+          withTiming(-3, { duration: 1600, easing: Easing.inOut(Easing.sin) })
         ),
         -1,
         true
@@ -88,13 +86,11 @@ export const VesselStage: React.FC<VesselStageProps> = ({
     );
   }, [corePulseOpacity, corePulseScale, waveShift]);
 
-  // Ambient aura outside the vessel
   const auraStyle = useAnimatedStyle(() => ({
-    opacity: glowOpacity.value * 0.72,
-    transform: [{ scale: 0.96 + liquidLevel.value * 0.12 }],
+    opacity: glowOpacity.value * 0.6,
+    transform: [{ scale: 0.96 + liquidLevel.value * 0.1 }],
   }));
 
-  // Rising/falling liquid fill height
   const liquidFillStyle = useAnimatedStyle(() => {
     const clamped = Math.max(0, Math.min(1, liquidLevel.value));
     return {
@@ -102,13 +98,11 @@ export const VesselStage: React.FC<VesselStageProps> = ({
     };
   });
 
-  // Gentle vertical sway on surface meniscus
   const meniscusStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: waveShift.value * 0.35 }],
-    opacity: liquidLevel.value > 0.02 ? 0.95 : 0,
+    transform: [{ translateY: waveShift.value * 0.3 }],
+    opacity: liquidLevel.value > 0.02 ? 0.96 : 0,
   }));
 
-  // Pulsing internal core when vessel is empty during retention
   const retentionCoreStyle = useAnimatedStyle(() => ({
     transform: [{ scale: corePulseScale.value }],
     opacity: isRetention ? corePulseOpacity.value : 0,
@@ -118,29 +112,43 @@ export const VesselStage: React.FC<VesselStageProps> = ({
     transform: [{ scale: counterScale ? counterScale.value : 1 }],
   }));
 
+  // Deep glowing cyan-teal (#134E4A) at bottom to radiant emerald/champagne at meniscus
   const resolvedLiquidColors: [string, string, string] =
     liquidColors ||
     (isRecovery
-      ? ['#FEF3C7', '#FBBF24', '#D97706']
-      : ['#BAE6FD', '#60A5FA', '#2563EB']);
+      ? ['#FDE68A', '#D97706', '#451A03']
+      : ['#5EEAD4', '#0F766E', '#134E4A']);
 
   return (
     <View style={styles.wrapper}>
-      {/* Soft Outer Ambient Halo */}
+      {/* Subtle Ambient Aura behind the luxury capsule */}
       <Animated.View
         style={[
           styles.outerGlow,
           auraStyle,
           {
-            backgroundColor: isRecovery ? 'rgba(245, 158, 11, 0.55)' : accentGlow,
-            shadowColor: isRecovery ? '#F59E0B' : accentColor,
+            backgroundColor: isRecovery ? 'rgba(232, 213, 181, 0.25)' : accentGlow,
+            shadowColor: isRecovery ? '#E8D5B5' : accentColor,
           },
+          Platform.OS === 'web' ? ({ filter: 'blur(26px)' } as any) : null,
         ]}
       />
 
-      {/* Frosted Glass Cylindrical Vessel Capsule */}
-      <View style={styles.vesselShell}>
-        {/* Animated Liquid Fill rising from bottom */}
+      {/* High-End Frosted Glass Perfume / Meditation Capsule */}
+      <View
+        style={[
+          styles.vesselShell,
+          Platform.OS === 'web'
+            ? ({
+                backdropFilter: 'blur(24px)',
+                WebkitBackdropFilter: 'blur(24px)',
+                boxShadow:
+                  'inset 0 0 20px rgba(255, 255, 255, 0.05), 0 18px 45px rgba(0, 0, 0, 0.45)',
+              } as any)
+            : null,
+        ]}
+      >
+        {/* Vertical Rising/Sinking Liquid Fill */}
         <Animated.View style={[styles.liquidContainer, liquidFillStyle]}>
           <LinearGradient
             colors={resolvedLiquidColors}
@@ -149,61 +157,74 @@ export const VesselStage: React.FC<VesselStageProps> = ({
             style={StyleSheet.absoluteFill}
           />
 
-          {/* Glowing Surface Meniscus Crest */}
+          {/* Radiant Meniscus Surface Crest */}
           <Animated.View style={[styles.meniscusCrest, meniscusStyle]}>
             <View
               style={[
                 styles.meniscusGlowBar,
                 {
-                  backgroundColor: isRecovery ? '#FFFBEB' : '#FFFFFF',
-                  shadowColor: isRecovery ? '#FBBF24' : '#93C5FD',
+                  backgroundColor: isRecovery ? '#FDE68A' : '#8AE3C3',
+                  shadowColor: isRecovery ? '#FDE68A' : '#5EEAD4',
                 },
               ]}
             />
           </Animated.View>
         </Animated.View>
 
-        {/* Retention Pulsing Internal Core (visible when glass is empty during hold) */}
+        {/* Retention Pulsing Champagne / Aurora Core */}
         <Animated.View
           style={[
             styles.retentionCore,
             retentionCoreStyle,
-            { backgroundColor: accentGlow, shadowColor: accentColor },
+            {
+              backgroundColor: 'rgba(232, 213, 181, 0.22)',
+              shadowColor: '#E8D5B5',
+            },
+            Platform.OS === 'web' ? ({ filter: 'blur(18px)' } as any) : null,
           ]}
           pointerEvents="none"
         />
 
-        {/* Cylindrical Glass Reflection Highlight */}
+        {/* Delicate Cylindrical Glass Edge Reflections */}
         <View style={styles.glassHighlight} pointerEvents="none" />
         <View style={styles.glassRightEdge} pointerEvents="none" />
 
-        {/* Centered HUD Inside Vessel */}
+        {/* Sleek Centered Typography Directly Inside Glass */}
         <View style={styles.hudContent} pointerEvents="none">
-          <View style={styles.hudFrostedBadge}>
-            <Animated.View style={animatedCounterStyle}>
-              <Text style={styles.primaryValue}>
-                {primaryText}
-                {secondaryText ? (
-                  <Text style={styles.secondaryValue}>{secondaryText}</Text>
-                ) : null}
-              </Text>
-            </Animated.View>
-
+          <Animated.View style={animatedCounterStyle}>
             <Text
               style={[
-                styles.phaseText,
-                { color: isRecovery ? '#B45309' : accentColor },
+                styles.primaryValue,
+                isRetention && styles.retentionTimerGlow,
               ]}
             >
-              {phaseLabel}
+              {primaryText}
+              {secondaryText ? (
+                <Text style={styles.secondaryValue}>{secondaryText}</Text>
+              ) : null}
             </Text>
+          </Animated.View>
 
-            {instructionText ? (
-              <Text style={styles.instructionText} numberOfLines={2}>
-                {instructionText}
-              </Text>
-            ) : null}
-          </View>
+          <Text
+            style={[
+              styles.phaseLabel,
+              {
+                color: isRecovery
+                  ? '#FDE68A'
+                  : isRetention
+                  ? NATURE_THEME.colors.champagneGold
+                  : 'rgba(255, 255, 255, 0.65)',
+              },
+            ]}
+          >
+            {phaseLabel}
+          </Text>
+
+          {instructionText ? (
+            <Text style={styles.instructionText} numberOfLines={2}>
+              {instructionText}
+            </Text>
+          ) : null}
         </View>
       </View>
     </View>
@@ -212,19 +233,19 @@ export const VesselStage: React.FC<VesselStageProps> = ({
 
 const styles = StyleSheet.create({
   wrapper: {
-    width: VESSEL_WIDTH + 44,
-    height: VESSEL_HEIGHT + 24,
+    width: VESSEL_WIDTH + 48,
+    height: VESSEL_HEIGHT + 20,
     alignItems: 'center',
     justifyContent: 'center',
     marginVertical: 2,
   },
   outerGlow: {
     position: 'absolute',
-    width: VESSEL_WIDTH + 18,
-    height: VESSEL_HEIGHT + 12,
+    width: VESSEL_WIDTH + 16,
+    height: VESSEL_HEIGHT + 8,
     borderRadius: VESSEL_RADIUS + 8,
     shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.55,
+    shadowOpacity: 0.45,
     shadowRadius: 34,
     elevation: 10,
   },
@@ -232,17 +253,17 @@ const styles = StyleSheet.create({
     width: VESSEL_WIDTH,
     height: VESSEL_HEIGHT,
     borderRadius: VESSEL_RADIUS,
-    backgroundColor: 'rgba(255, 255, 255, 0.24)',
-    borderWidth: 2,
-    borderColor: 'rgba(255, 255, 255, 0.72)',
+    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.18)',
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.12,
-    shadowRadius: 20,
-    elevation: 8,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 14 },
+    shadowOpacity: 0.45,
+    shadowRadius: 28,
+    elevation: 12,
   },
   liquidContainer: {
     position: 'absolute',
@@ -253,97 +274,99 @@ const styles = StyleSheet.create({
   },
   meniscusCrest: {
     position: 'absolute',
-    top: -3,
+    top: -2,
     left: 0,
     right: 0,
-    height: 8,
+    height: 6,
     alignItems: 'center',
   },
   meniscusGlowBar: {
-    width: '92%',
-    height: 4,
+    width: '94%',
+    height: 3.5,
     borderRadius: 4,
-    opacity: 0.92,
+    opacity: 0.95,
     shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.9,
-    shadowRadius: 10,
+    shadowOpacity: 0.95,
+    shadowRadius: 12,
     elevation: 6,
   },
   retentionCore: {
     position: 'absolute',
-    width: 92,
-    height: 92,
-    borderRadius: 46,
+    width: 96,
+    height: 96,
+    borderRadius: 48,
     shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.75,
+    shadowOpacity: 0.65,
     shadowRadius: 26,
   },
   glassHighlight: {
     position: 'absolute',
-    top: 22,
-    bottom: 22,
+    top: 26,
+    bottom: 26,
     left: 11,
-    width: 7,
+    width: 5,
     borderRadius: 4,
-    backgroundColor: 'rgba(255, 255, 255, 0.38)',
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
   },
   glassRightEdge: {
     position: 'absolute',
-    top: 30,
-    bottom: 30,
-    right: 8,
-    width: 3,
+    top: 34,
+    bottom: 34,
+    right: 9,
+    width: 2,
     borderRadius: 2,
-    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+    backgroundColor: 'rgba(255, 255, 255, 0.07)',
   },
   hudContent: {
     ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 10,
-  },
-  hudFrostedBadge: {
-    width: '86%',
-    paddingVertical: 12,
-    paddingHorizontal: 8,
-    borderRadius: 24,
-    backgroundColor: 'rgba(255, 255, 255, 0.74)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.85)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
+    paddingHorizontal: 14,
   },
   primaryValue: {
-    fontSize: 32,
-    fontWeight: '700',
+    fontSize: 40,
+    fontWeight: '300',
     color: NATURE_THEME.colors.textPrimary,
     fontVariant: ['tabular-nums'],
     letterSpacing: -0.5,
     textAlign: 'center',
+    textShadowColor: 'rgba(8, 11, 16, 0.75)',
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 10,
+  },
+  retentionTimerGlow: {
+    fontSize: 38,
+    fontWeight: '400',
+    color: '#F7F8FA',
+    textShadowColor: 'rgba(232, 213, 181, 0.45)',
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 16,
   },
   secondaryValue: {
     fontSize: 16,
-    fontWeight: '600',
-    color: NATURE_THEME.colors.textSecondary,
+    fontWeight: '400',
+    color: 'rgba(255, 255, 255, 0.55)',
   },
-  phaseText: {
-    fontSize: 13.5,
-    fontWeight: '800',
-    letterSpacing: 1,
+  phaseLabel: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    letterSpacing: 2,
     textTransform: 'uppercase',
-    marginTop: 2,
+    marginTop: 6,
     textAlign: 'center',
+    textShadowColor: 'rgba(8, 11, 16, 0.7)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 6,
   },
   instructionText: {
     fontSize: 10.5,
-    fontWeight: '600',
-    color: NATURE_THEME.colors.textSecondary,
+    fontWeight: '500',
+    color: 'rgba(255, 255, 255, 0.58)',
     textAlign: 'center',
-    marginTop: 3,
+    marginTop: 4,
     lineHeight: 14,
+    textShadowColor: 'rgba(8, 11, 16, 0.7)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 6,
   },
 });

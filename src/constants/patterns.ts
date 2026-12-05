@@ -4,19 +4,19 @@ export const BREATHING_PATTERNS: BreathingPattern[] = [
   {
     id: 'wim-hof',
     name: 'Метод Віма Хофа',
-    tagline: 'Енергія та імунітет',
+    tagline: 'Енергія та внутрішній фокус',
     ratio: '30 / 1–5м / 15с',
     badge: '3 раунди',
     description:
-      '30 глибоких вдихів → затримка на видиху (1–5 хв) → відновлювальний вдих на 15 секунд. Активує внутрішню енергію, зміцнює судини та дарує ясність розуму.',
+      '30 глибоких вдихів → затримка на видиху (1–5 хв) → відновлювальний вдих на 15 секунд. Глибока оксигенація та перезавантаження нервової системи.',
     phases: [], // Handled by useWimHofEngine state machine
     theme: {
       id: 'ice-fire',
-      name: 'Холод та світло',
-      accent: '#2563EB', // Electric royal ice blue
-      accentGlow: 'rgba(96, 165, 250, 0.78)',
-      badgeBg: 'rgba(191, 219, 254, 0.48)',
-      badgeText: '#1E3A8A',
+      name: 'Аврора та Обсидіан',
+      accent: '#5EEAD4', // Radiant Aurora Teal
+      accentGlow: 'rgba(94, 234, 212, 0.25)',
+      badgeBg: 'rgba(94, 234, 212, 0.10)',
+      badgeText: '#8AE3C3',
     },
   },
   {
@@ -26,7 +26,7 @@ export const BREATHING_PATTERNS: BreathingPattern[] = [
     ratio: '4-4-4-4',
     badge: '5–10 циклів',
     description:
-      'Вдих на 4 секунди → затримка на 4 → видих на 4 → затримка на 4. Виконайте 5–10 циклів перед важливою справою для повернення концентрації та рівноваги.',
+      'Вдих на 4 секунди → затримка на 4 → видих на 4 → затримка на 4. Повертає ясність, витримку та рівновагу перед важливими рішеннями.',
     phases: [
       {
         phase: 'inhale',
@@ -38,28 +38,28 @@ export const BREATHING_PATTERNS: BreathingPattern[] = [
         phase: 'holdIn',
         duration: 4,
         label: 'Затримка',
-        instruction: 'Затримайте подих із наповненими легенями',
+        instruction: 'Утримуйте повітря спокійно',
       },
       {
         phase: 'exhale',
         duration: 4,
         label: 'Видих',
-        instruction: 'Спокійний контрольований видих',
+        instruction: 'Плавний контрольований видих',
       },
       {
         phase: 'holdOut',
         duration: 4,
         label: 'Затримка',
-        instruction: 'Пауза на повному видиху перед вдихом',
+        instruction: 'Тиша на повному видиху',
       },
     ],
     theme: {
       id: 'deep-forest',
       name: 'Фокус і баланс',
-      accent: '#234E52', // Deep teal
-      accentGlow: 'rgba(129, 230, 217, 0.7)',
-      badgeBg: 'rgba(129, 230, 217, 0.35)',
-      badgeText: '#183B3F',
+      accent: '#8AE3C3', // Soft Aurora Mint
+      accentGlow: 'rgba(138, 227, 195, 0.25)',
+      badgeBg: 'rgba(138, 227, 195, 0.10)',
+      badgeText: '#8AE3C3',
     },
   },
   {
@@ -69,7 +69,7 @@ export const BREATHING_PATTERNS: BreathingPattern[] = [
     ratio: '4-7-8',
     badge: 'До 4 циклів',
     description:
-      'Вдих через ніс на 4 секунди, затримка на 7 секунд, плавний видих через рот на 8 секунд. Зробіть до 4 циклів ввечері для легкого засинання та глибокого спокою.',
+      'Вдих через ніс на 4 секунди, затримка на 7 секунд, повільний видих на 8 секунд. Розчиняє напругу перед сном.',
     phases: [
       {
         phase: 'inhale',
@@ -81,22 +81,22 @@ export const BREATHING_PATTERNS: BreathingPattern[] = [
         phase: 'holdIn',
         duration: 7,
         label: 'Затримка',
-        instruction: 'М’яко утримуйте повітря всередині',
+        instruction: 'М’яко утримуйте дихання',
       },
       {
         phase: 'exhale',
         duration: 8,
         label: 'Видих',
-        instruction: 'Довгий видих із відчуттям полегшення',
+        instruction: 'Довге плавне розслаблення',
       },
     ],
     theme: {
       id: 'twilight-calm',
-      name: 'Глибокий сон та релакс',
-      accent: '#B83280', // Blush pink / rose
-      accentGlow: 'rgba(255, 211, 182, 0.75)',
-      badgeBg: 'rgba(255, 211, 182, 0.45)',
-      badgeText: '#702459',
+      name: 'Нічний спокій',
+      accent: '#E8D5B5', // Warm Champagne Gold
+      accentGlow: 'rgba(232, 213, 181, 0.24)',
+      badgeBg: 'rgba(232, 213, 181, 0.12)',
+      badgeText: '#E8D5B5',
     },
   },
   {
@@ -106,28 +106,28 @@ export const BREATHING_PATTERNS: BreathingPattern[] = [
     ratio: '4–6',
     badge: '2–5 хвилин',
     description:
-      'Вдихніть через ніс на 4 секунди, плавно видихніть на 6 секунд. Повторюйте 2–5 хвилин для швидкого зняття напруги та заспокоєння нервової системи.',
+      'Вдих через ніс на 4 секунди, плавний видих на 6 секунд. Швидко активує парасимпатичний спокій та знижує напруження.',
     phases: [
       {
         phase: 'inhale',
         duration: 4,
         label: 'Вдих',
-        instruction: 'Повільно вдихайте через ніс',
+        instruction: 'Повільний вдих через ніс',
       },
       {
         phase: 'exhale',
         duration: 6,
         label: 'Видих',
-        instruction: 'М’яко та плавно видихайте через рот',
+        instruction: 'М’який подовжений видих',
       },
     ],
     theme: {
       id: 'morning-mist',
-      name: 'Зняття стресу',
-      accent: '#2C7A7B', // Soft mint / teal
-      accentGlow: 'rgba(168, 230, 207, 0.7)',
-      badgeBg: 'rgba(168, 230, 207, 0.35)',
-      badgeText: '#1D4044',
+      name: 'Глибоке заспокоєння',
+      accent: '#8AE3C3',
+      accentGlow: 'rgba(138, 227, 195, 0.22)',
+      badgeBg: 'rgba(138, 227, 195, 0.10)',
+      badgeText: '#8AE3C3',
     },
   },
 ];

@@ -58,10 +58,8 @@ export default function App() {
     currentPhaseConfig,
     phaseSecondsLeft,
     cycleCount,
-    breathScale,
-    phaseProgress,
+    liquidLevel,
     glowOpacity,
-    textOpacity,
     togglePlayPause,
     resetSession,
     selectPattern,
@@ -203,10 +201,8 @@ export default function App() {
                 currentPhaseConfig={currentPhaseConfig}
                 phaseSecondsLeft={phaseSecondsLeft}
                 cycleCount={cycleCount}
-                breathScale={breathScale}
-                phaseProgress={phaseProgress}
+                liquidLevel={liquidLevel}
                 glowOpacity={glowOpacity}
-                textOpacity={textOpacity}
                 ambientEnabled={ambientEnabled}
                 onToggleAmbient={toggleAmbient}
               />

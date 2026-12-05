@@ -93,6 +93,7 @@ export function useWimHofEngine() {
 
   // Reanimated Shared Values for 60fps UI Thread Animation
   const breathScale = useSharedValue(1.0);
+  const liquidLevel = useSharedValue(0.0);
   const phaseProgress = useSharedValue(0.0);
   const glowOpacity = useSharedValue(0.35);
   const starlightRotation = useSharedValue(0.0);
@@ -190,6 +191,7 @@ export function useWimHofEngine() {
     audioPlayer.startRecoveryPhase();
 
     cancelAnimation(breathScale);
+    cancelAnimation(liquidLevel);
     cancelAnimation(phaseProgress);
     cancelAnimation(glowOpacity);
     cancelAnimation(starlightRotation);
@@ -197,6 +199,13 @@ export function useWimHofEngine() {
     breathScale.set(
       withTiming(1.68, {
         duration: 1600,
+        easing: Easing.out(Easing.quad),
+      })
+    );
+    // Vessel fills smoothly to 100% golden glow on 15s recovery inhale
+    liquidLevel.set(
+      withTiming(1.0, {
+        duration: 1500,
         easing: Easing.out(Easing.quad),
       })
     );
@@ -222,6 +231,12 @@ export function useWimHofEngine() {
           breathScale.set(
             withTiming(1.0, {
               duration: 1400,
+              easing: Easing.bezier(0.4, 0.0, 0.2, 1),
+            })
+          );
+          liquidLevel.set(
+            withTiming(0.0, {
+              duration: 1200,
               easing: Easing.bezier(0.4, 0.0, 0.2, 1),
             })
           );
@@ -254,7 +269,7 @@ export function useWimHofEngine() {
         return prev - 1;
       });
     }, 1000);
-  }, [breathScale, clearAllTimers, glowOpacity, phaseProgress, starlightRotation]);
+  }, [breathScale, clearAllTimers, glowOpacity, liquidLevel, phaseProgress, starlightRotation]);
 
   // "Вдихнути зараз" button action
   const stopRetention = useCallback(() => {
@@ -282,9 +297,13 @@ export function useWimHofEngine() {
     audioPlayer.startRetentionHold();
 
     cancelAnimation(breathScale);
+    cancelAnimation(liquidLevel);
     cancelAnimation(phaseProgress);
     cancelAnimation(glowOpacity);
     cancelAnimation(starlightRotation);
+
+    // Vessel stays empty/transparent during retention
+    liquidLevel.set(withTiming(0.0, { duration: 350 }));
 
     breathScale.set(
       withRepeat(
@@ -366,6 +385,7 @@ export function useWimHofEngine() {
     breathScale,
     clearAllTimers,
     glowOpacity,
+    liquidLevel,
     phaseProgress,
     starlightRotation,
     stopRetention,
@@ -397,6 +417,13 @@ export function useWimHofEngine() {
             easing: Easing.bezier(0.4, 0.0, 0.2, 1),
           })
         );
+        liquidLevel.set(0.0);
+        liquidLevel.set(
+          withTiming(1.0, {
+            duration: INHALE_DURATION_MS,
+            easing: Easing.bezier(0.4, 0.0, 0.2, 1),
+          })
+        );
         phaseProgress.set(0);
         phaseProgress.set(
           withTiming(1, {
@@ -420,6 +447,13 @@ export function useWimHofEngine() {
             easing: Easing.bezier(0.4, 0.0, 0.2, 1),
           })
         );
+        liquidLevel.set(1.0);
+        liquidLevel.set(
+          withTiming(0.0, {
+            duration: EXHALE_DURATION_MS,
+            easing: Easing.bezier(0.4, 0.0, 0.2, 1),
+          })
+        );
         phaseProgress.set(1);
         phaseProgress.set(
           withTiming(0, {
@@ -439,7 +473,7 @@ export function useWimHofEngine() {
         }, EXHALE_DURATION_MS);
       }
     },
-    [breathScale, counterScale, glowOpacity, phaseProgress, startRetentionPhase]
+    [breathScale, counterScale, glowOpacity, liquidLevel, phaseProgress, startRetentionPhase]
   );
 
   useEffect(() => {
@@ -513,9 +547,13 @@ export function useWimHofEngine() {
     setRestSecondsLeft(5);
 
     cancelAnimation(breathScale);
+    cancelAnimation(liquidLevel);
     cancelAnimation(phaseProgress);
     cancelAnimation(glowOpacity);
     cancelAnimation(starlightRotation);
+
+    // Vessel stays empty/transparent during retention
+    liquidLevel.set(withTiming(0.0, { duration: 350 }));
 
     breathScale.set(withTiming(1.0, { duration: 400 }));
     phaseProgress.set(0.0);
@@ -527,6 +565,7 @@ export function useWimHofEngine() {
     clearAllTimers,
     counterScale,
     glowOpacity,
+    liquidLevel,
     phaseProgress,
     selectedTarget,
     starlightRotation,
@@ -549,9 +588,11 @@ export function useWimHofEngine() {
         isPlayingRef.current = false;
         setIsPlaying(false);
         cancelAnimation(breathScale);
+        cancelAnimation(liquidLevel);
         cancelAnimation(phaseProgress);
         cancelAnimation(glowOpacity);
         breathScale.set(withTiming(1.0, { duration: 300 }));
+        liquidLevel.set(withTiming(0.0, { duration: 300 }));
         glowOpacity.set(withTiming(0.35, { duration: 300 }));
       } else {
         startHyperventilation(breathCountRef.current, breathSubPhaseRef.current);
@@ -594,6 +635,7 @@ export function useWimHofEngine() {
     breathScale,
     clearAllTimers,
     glowOpacity,
+    liquidLevel,
     phaseProgress,
     resetSession,
     startHyperventilation,
@@ -642,6 +684,7 @@ export function useWimHofEngine() {
     roundHistory,
     restSecondsLeft,
     breathScale,
+    liquidLevel,
     phaseProgress,
     glowOpacity,
     starlightRotation,

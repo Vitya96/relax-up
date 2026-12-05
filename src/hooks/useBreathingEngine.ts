@@ -35,6 +35,7 @@ export function useBreathingEngine({
 
   // Reanimated Shared Values for 60fps UI Thread Animation
   const breathScale = useSharedValue(1.0);
+  const liquidLevel = useSharedValue(0.0);
   const phaseProgress = useSharedValue(0.0);
   const glowOpacity = useSharedValue(0.35);
   const textOpacity = useSharedValue(1.0);
@@ -62,15 +63,23 @@ export function useBreathingEngine({
     (phaseConfig: PhaseConfig) => {
       const durationMs = phaseConfig.duration * 1000;
       cancelAnimation(breathScale);
+      cancelAnimation(liquidLevel);
       cancelAnimation(phaseProgress);
       cancelAnimation(glowOpacity);
 
       triggerTextCrossfade();
 
       if (phaseConfig.phase === 'inhale') {
-        // Inhale: Smoothly expand from 1.0 to 1.6 using bezier curve
         phaseProgress.set(0.0);
         phaseProgress.set(
+          withTiming(1.0, {
+            duration: durationMs,
+            easing: Easing.bezier(0.4, 0.0, 0.2, 1),
+          })
+        );
+
+        liquidLevel.set(0.0);
+        liquidLevel.set(
           withTiming(1.0, {
             duration: durationMs,
             easing: Easing.bezier(0.4, 0.0, 0.2, 1),
@@ -91,7 +100,6 @@ export function useBreathingEngine({
           })
         );
       } else if (phaseConfig.phase === 'holdIn') {
-        // Hold full lungs: Suspend at 1.6 with gentle hypnotic micro-pulse (1.58 - 1.62)
         phaseProgress.set(0.0);
         phaseProgress.set(
           withTiming(1.0, {
@@ -100,6 +108,7 @@ export function useBreathingEngine({
           })
         );
 
+        liquidLevel.set(1.0);
         breathScale.set(1.6);
         breathScale.set(
           withRepeat(
@@ -114,9 +123,16 @@ export function useBreathingEngine({
 
         glowOpacity.set(0.75);
       } else if (phaseConfig.phase === 'exhale') {
-        // Exhale: Smoothly shrink from 1.6 back to 1.0 at decelerating pace
         phaseProgress.set(1.0);
         phaseProgress.set(
+          withTiming(0.0, {
+            duration: durationMs,
+            easing: Easing.bezier(0.4, 0.0, 0.2, 1),
+          })
+        );
+
+        liquidLevel.set(1.0);
+        liquidLevel.set(
           withTiming(0.0, {
             duration: durationMs,
             easing: Easing.bezier(0.4, 0.0, 0.2, 1),
@@ -137,7 +153,6 @@ export function useBreathingEngine({
           })
         );
       } else if (phaseConfig.phase === 'holdOut') {
-        // Hold empty: Rest at 1.0 with subtle gentle micro-pulse (0.98 - 1.02)
         phaseProgress.set(0.0);
         phaseProgress.set(
           withTiming(1.0, {
@@ -146,6 +161,7 @@ export function useBreathingEngine({
           })
         );
 
+        liquidLevel.set(0.0);
         breathScale.set(1.0);
         breathScale.set(
           withRepeat(
@@ -161,7 +177,7 @@ export function useBreathingEngine({
         glowOpacity.set(0.3);
       }
     },
-    [breathScale, glowOpacity, phaseProgress, triggerTextCrossfade]
+    [breathScale, glowOpacity, liquidLevel, phaseProgress, triggerTextCrossfade]
   );
 
   // Transition to next phase with organic micro-pause (~180ms)
@@ -238,9 +254,10 @@ export function useBreathingEngine({
   const pauseSession = useCallback(() => {
     setIsActive(false);
     cancelAnimation(breathScale);
+    cancelAnimation(liquidLevel);
     cancelAnimation(phaseProgress);
     cancelAnimation(glowOpacity);
-  }, [breathScale, glowOpacity, phaseProgress]);
+  }, [breathScale, glowOpacity, liquidLevel, phaseProgress]);
 
   // Toggle play/pause
   const togglePlayPause = useCallback(() => {
@@ -255,6 +272,7 @@ export function useBreathingEngine({
   const resetSession = useCallback(() => {
     setIsActive(false);
     cancelAnimation(breathScale);
+    cancelAnimation(liquidLevel);
     cancelAnimation(phaseProgress);
     cancelAnimation(glowOpacity);
 
@@ -268,16 +286,18 @@ export function useBreathingEngine({
     setPhaseSecondsLeft(firstPhase?.duration ?? 4);
 
     breathScale.set(withTiming(1.0, { duration: 400 }));
+    liquidLevel.set(withTiming(0.0, { duration: 350 }));
     phaseProgress.set(withTiming(0.0, { duration: 300 }));
     glowOpacity.set(withTiming(0.35, { duration: 400 }));
     textOpacity.set(withTiming(1.0, { duration: 300 }));
-  }, [breathScale, glowOpacity, pattern.phases, phaseProgress, textOpacity]);
+  }, [breathScale, glowOpacity, liquidLevel, pattern.phases, phaseProgress, textOpacity]);
 
   // Switch breathing pattern
   const selectPattern = useCallback(
     (newPattern: BreathingPattern) => {
       setIsActive(false);
       cancelAnimation(breathScale);
+      cancelAnimation(liquidLevel);
       cancelAnimation(phaseProgress);
       cancelAnimation(glowOpacity);
 
@@ -290,11 +310,12 @@ export function useBreathingEngine({
       setIsTransitioning(false);
 
       breathScale.set(withTiming(1.0, { duration: 400 }));
+      liquidLevel.set(withTiming(0.0, { duration: 350 }));
       phaseProgress.set(0.0);
       glowOpacity.set(withTiming(0.35, { duration: 400 }));
       textOpacity.set(withTiming(1.0, { duration: 300 }));
     },
-    [breathScale, glowOpacity, phaseProgress, textOpacity]
+    [breathScale, glowOpacity, liquidLevel, phaseProgress, textOpacity]
   );
 
   return {
@@ -309,6 +330,7 @@ export function useBreathingEngine({
     isSessionComplete,
     isTransitioning,
     breathScale,
+    liquidLevel,
     phaseProgress,
     glowOpacity,
     textOpacity,

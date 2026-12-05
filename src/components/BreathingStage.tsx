@@ -3,37 +3,17 @@ import {
   View,
   Text,
   StyleSheet,
-  Dimensions,
   TouchableOpacity,
   ScrollView,
 } from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useAnimatedProps,
-  SharedValue,
-} from 'react-native-reanimated';
-import Svg, {
-  Circle,
-  Defs,
-  LinearGradient as SvgLinearGradient,
-  Stop,
-  Polygon,
-  Rect,
-} from 'react-native-svg';
-import { LinearGradient } from 'expo-linear-gradient';
+import { SharedValue } from 'react-native-reanimated';
+import Svg, { Polygon, Rect } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { BreathingPattern, PhaseConfig } from '../types/breathing';
 import { BREATHING_PATTERNS } from '../constants/patterns';
 import { NATURE_THEME } from '../constants/theme';
 import { safeHaptic } from '../utils/haptics';
-
-const { width, height } = Dimensions.get('window');
-const ORB_SIZE = Math.min(width * 0.62, height * 0.30, 252);
-const STROKE_WIDTH = 4;
-const RADIUS = (ORB_SIZE - STROKE_WIDTH) / 2;
-const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
-
-const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+import { VesselStage } from './VesselStage';
 
 interface BreathingStageProps {
   pattern: BreathingPattern;
@@ -44,10 +24,8 @@ interface BreathingStageProps {
   currentPhaseConfig: PhaseConfig;
   phaseSecondsLeft: number;
   cycleCount: number;
-  breathScale: SharedValue<number>;
-  phaseProgress: SharedValue<number>;
+  liquidLevel: SharedValue<number>;
   glowOpacity: SharedValue<number>;
-  textOpacity: SharedValue<number>;
   ambientEnabled: boolean;
   onToggleAmbient: () => void;
 }
@@ -61,39 +39,13 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
   currentPhaseConfig,
   phaseSecondsLeft,
   cycleCount,
-  breathScale,
-  phaseProgress,
+  liquidLevel,
   glowOpacity,
-  textOpacity,
   ambientEnabled,
   onToggleAmbient,
 }) => {
   const accent = pattern.theme.accent;
   const accentGlow = pattern.theme.accentGlow;
-
-  // Expanding halo aura
-  const auraStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: breathScale.value * 1.15 }],
-    opacity: glowOpacity.value * 0.75,
-  }));
-
-  // Pulsing central orb
-  const orbStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: breathScale.value }],
-  }));
-
-  // Text countdown crossfade
-  const animatedTextStyle = useAnimatedStyle(() => ({
-    opacity: textOpacity.value,
-  }));
-
-  // SVG circular progress stroke
-  const animatedStrokeProps = useAnimatedProps(() => {
-    const strokeDashoffset = CIRCUMFERENCE * (1 - phaseProgress.value);
-    return {
-      strokeDashoffset,
-    };
-  });
 
   const handlePatternChange = (p: BreathingPattern) => {
     if (p.id === pattern.id) return;
@@ -101,9 +53,18 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
     onSelectPattern(p);
   };
 
+  const isHoldPhase =
+    isActive &&
+    (currentPhaseConfig?.phase === 'holdIn' || currentPhaseConfig?.phase === 'holdOut');
+
+  const vesselLiquidColors: [string, string, string] =
+    pattern.id === 'relax-478'
+      ? ['#FBCFE8', '#F472B6', '#BE185D']
+      : ['#A7F3D0', '#34D399', '#0F766E'];
+
   return (
     <View style={styles.container}>
-      {/* 1. Minimalist Technique Switcher Pills (min 48px touch target) */}
+      {/* 1. Minimalist Technique Switcher Pills */}
       <View style={styles.switcherContainer}>
         <ScrollView
           horizontal
@@ -141,7 +102,9 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
                   style={[
                     styles.pillText,
                     {
-                      color: isSelected ? NATURE_THEME.colors.textPrimary : NATURE_THEME.colors.textSecondary,
+                      color: isSelected
+                        ? NATURE_THEME.colors.textPrimary
+                        : NATURE_THEME.colors.textSecondary,
                     },
                     isSelected && styles.pillTextActive,
                   ]}
@@ -152,7 +115,9 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
                   style={[
                     styles.pillRatio,
                     {
-                      color: isSelected ? p.theme.accent : NATURE_THEME.colors.textMuted,
+                      color: isSelected
+                        ? p.theme.accent
+                        : NATURE_THEME.colors.textMuted,
                     },
                   ]}
                 >
@@ -164,115 +129,27 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
         </ScrollView>
       </View>
 
-      {/* 2. Visual Breathing Companion (Luminous White Halo & Cyan-Pink Radial Aura) */}
-      <View style={styles.orbWrapper}>
-        {/* Soft Cyan-Pink Radial Aura Glow */}
-        <Animated.View
-          style={[
-            styles.haloAura,
-            {
-              backgroundColor: accentGlow,
-              shadowColor: accent,
-            },
-            auraStyle,
-          ]}
-        />
+      {/* 2. Sleek Filling Glass / Vessel Visual */}
+      <VesselStage
+        liquidLevel={liquidLevel}
+        glowOpacity={glowOpacity}
+        accentColor={accent}
+        accentGlow={accentGlow}
+        isRetention={isHoldPhase && currentPhaseConfig?.phase === 'holdOut'}
+        primaryText={isActive && currentPhaseConfig ? `${phaseSecondsLeft}` : pattern.ratio}
+        secondaryText={isActive ? 'с' : undefined}
+        phaseLabel={
+          isActive && currentPhaseConfig ? currentPhaseConfig.label : pattern.name
+        }
+        instructionText={
+          isActive && currentPhaseConfig
+            ? currentPhaseConfig.instruction
+            : 'Торкніться для початку'
+        }
+        liquidColors={vesselLiquidColors}
+      />
 
-        {/* Luminous Central Breathing Orb */}
-        <Animated.View style={[styles.orbBody, orbStyle]}>
-          <LinearGradient
-            colors={[
-              'rgba(255, 255, 255, 0.92)',
-              'rgba(255, 246, 238, 0.85)',
-              'rgba(240, 253, 250, 0.9)',
-            ]}
-            start={{ x: 0.1, y: 0.1 }}
-            end={{ x: 0.9, y: 0.9 }}
-            style={styles.orbInnerGradient}
-          >
-            {/* Soft luminous concentric rims */}
-            <View
-              style={[
-                styles.innerRing,
-                { borderColor: accent, opacity: 0.25 },
-              ]}
-            />
-            <View
-              style={[
-                styles.innerRingSmall,
-                { borderColor: '#F687B3', opacity: 0.18 },
-              ]}
-            />
-          </LinearGradient>
-        </Animated.View>
-
-        {/* SVG Smooth Continuous Progress Ring (Pastel Cyan to Pink) */}
-        <View style={styles.svgOverlay} pointerEvents="none">
-          <Svg width={ORB_SIZE} height={ORB_SIZE}>
-            <Defs>
-              <SvgLinearGradient id="breathStrokeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <Stop offset="0%" stopColor="#319795" stopOpacity="1" />
-                <Stop offset="50%" stopColor="#D53F8C" stopOpacity="0.85" />
-                <Stop offset="100%" stopColor="#D69E2E" stopOpacity="0.9" />
-              </SvgLinearGradient>
-            </Defs>
-
-            {/* Inactive Track */}
-            <Circle
-              cx={ORB_SIZE / 2}
-              cy={ORB_SIZE / 2}
-              r={RADIUS}
-              stroke="rgba(0, 0, 0, 0.06)"
-              strokeWidth={STROKE_WIDTH}
-              fill="transparent"
-            />
-
-            {/* Active Real-Time Smooth Progress Stroke */}
-            {isActive && (
-              <AnimatedCircle
-                cx={ORB_SIZE / 2}
-                cy={ORB_SIZE / 2}
-                r={RADIUS}
-                stroke="url(#breathStrokeGrad)"
-                strokeWidth={STROKE_WIDTH}
-                fill="transparent"
-                strokeDasharray={CIRCUMFERENCE}
-                animatedProps={animatedStrokeProps}
-                strokeLinecap="round"
-                rotation="-90"
-                origin={`${ORB_SIZE / 2}, ${ORB_SIZE / 2}`}
-              />
-            )}
-          </Svg>
-        </View>
-
-        {/* Synchronized Phase Text & Countdown HUD (Deep Slate for High Contrast) */}
-        <Animated.View style={[styles.hudContainer, animatedTextStyle]} pointerEvents="none">
-          {isActive && currentPhaseConfig ? (
-            <>
-              <Text style={[styles.phaseTitle, { color: accent }]}>
-                {currentPhaseConfig.label}
-              </Text>
-              <Text style={styles.timerNumber}>{phaseSecondsLeft}</Text>
-              <Text style={styles.phaseHint} numberOfLines={2}>
-                {currentPhaseConfig.instruction}
-              </Text>
-            </>
-          ) : (
-            <>
-              <Text style={[styles.idleSub, { color: NATURE_THEME.colors.textMuted }]}>
-                {pattern.ratio}
-              </Text>
-              <Text style={[styles.idleTitle, { color: accent }]}>
-                {pattern.name}
-              </Text>
-              <Text style={styles.idlePrompt}>Торкніться для початку</Text>
-            </>
-          )}
-        </Animated.View>
-      </View>
-
-      {/* 3. Minimalist Controls Row (min 48px touch targets) */}
+      {/* 3. Minimalist Controls Row */}
       <View style={styles.controlsRow}>
         {/* Reset button */}
         <TouchableOpacity
@@ -287,7 +164,7 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
           <Ionicons name="refresh-outline" size={21} color={NATURE_THEME.colors.textPrimary} />
         </TouchableOpacity>
 
-        {/* Master Play / Pause Button with Ambient Glow */}
+        {/* Master Play / Pause Button */}
         <TouchableOpacity
           activeOpacity={0.85}
           onPress={() => {
@@ -336,7 +213,7 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
         </TouchableOpacity>
       </View>
 
-      {/* 4. Elegant Frosted Glass Description Card */}
+      {/* 4. Frosted Glass Description Card */}
       <View style={styles.cardContainer}>
         <View style={styles.descriptionCard}>
           <View style={styles.cardTopRow}>
@@ -363,12 +240,14 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
             {pattern.description}
           </Text>
 
-          {/* Cycle counter chip if active */}
           {isActive && (
             <View style={styles.cycleChip}>
               <Ionicons name="sparkles" size={13} color={accent} />
               <Text style={[styles.cycleText, { color: NATURE_THEME.colors.textSecondary }]}>
-                Завершено циклів: <Text style={{ color: NATURE_THEME.colors.textPrimary, fontWeight: '700' }}>{cycleCount}</Text>
+                Завершено циклів:{' '}
+                <Text style={{ color: NATURE_THEME.colors.textPrimary, fontWeight: '700' }}>
+                  {cycleCount}
+                </Text>
               </Text>
             </View>
           )}
@@ -397,9 +276,9 @@ const styles = StyleSheet.create({
   techniquePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 48,
+    minHeight: 42,
     paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingVertical: 6,
     borderRadius: NATURE_THEME.radius.pill,
     backgroundColor: NATURE_THEME.colors.cardBg,
     borderWidth: 1,
@@ -416,7 +295,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   pillText: {
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '600',
     letterSpacing: 0.2,
   },
@@ -427,108 +306,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
     marginLeft: 2,
-  },
-  orbWrapper: {
-    width: ORB_SIZE,
-    height: ORB_SIZE,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginVertical: 4,
-  },
-  haloAura: {
-    position: 'absolute',
-    width: ORB_SIZE * 0.88,
-    height: ORB_SIZE * 0.88,
-    borderRadius: (ORB_SIZE * 0.88) / 2,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.7,
-    shadowRadius: 50,
-    elevation: 15,
-  },
-  orbBody: {
-    width: ORB_SIZE * 0.84,
-    height: ORB_SIZE * 0.84,
-    borderRadius: (ORB_SIZE * 0.84) / 2,
-    overflow: 'hidden',
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.85)',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 16,
-    elevation: 8,
-  },
-  orbInnerGradient: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  innerRing: {
-    position: 'absolute',
-    width: '84%',
-    height: '84%',
-    borderRadius: 9999,
-    borderWidth: 1,
-  },
-  innerRingSmall: {
-    position: 'absolute',
-    width: '68%',
-    height: '68%',
-    borderRadius: 9999,
-    borderWidth: 1,
-  },
-  svgOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-  },
-  hudContainer: {
-    position: 'absolute',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 20,
-  },
-  phaseTitle: {
-    fontSize: 19,
-    fontWeight: '800',
-    letterSpacing: 2,
-    textTransform: 'uppercase',
-  },
-  timerNumber: {
-    fontSize: 52,
-    fontWeight: '300',
-    color: NATURE_THEME.colors.textPrimary,
-    lineHeight: 60,
-    letterSpacing: -1,
-  },
-  phaseHint: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: NATURE_THEME.colors.textSecondary,
-    textAlign: 'center',
-    marginTop: 2,
-    maxWidth: 170,
-    lineHeight: 16,
-  },
-  idleSub: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1.5,
-    marginBottom: 2,
-  },
-  idleTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    textAlign: 'center',
-    letterSpacing: 0.5,
-  },
-  idlePrompt: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: NATURE_THEME.colors.textMuted,
-    marginTop: 6,
   },
   controlsRow: {
     flexDirection: 'row',
@@ -564,9 +341,6 @@ const styles = StyleSheet.create({
     shadowRadius: 16,
     elevation: 10,
   },
-  playIconShift: {
-    marginLeft: 3,
-  },
   cardContainer: {
     width: '100%',
     paddingHorizontal: 16,
@@ -577,7 +351,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: NATURE_THEME.colors.cardBorder,
     borderRadius: NATURE_THEME.radius.lg,
-    padding: 15,
+    padding: 13,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
@@ -593,13 +367,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   cardTechniqueTitle: {
-    fontSize: 15,
+    fontSize: 14.5,
     fontWeight: '700',
     color: NATURE_THEME.colors.textPrimary,
     letterSpacing: 0.2,
   },
   cardTagline: {
-    fontSize: 11.5,
+    fontSize: 11,
     fontWeight: '600',
     marginTop: 1,
   },
@@ -615,10 +389,10 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
   cardDescriptionText: {
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '500',
     color: NATURE_THEME.colors.textSecondary,
-    lineHeight: 18,
+    lineHeight: 17,
   },
   cycleChip: {
     flexDirection: 'row',

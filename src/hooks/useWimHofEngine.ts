@@ -9,7 +9,7 @@ import {
   cancelAnimation,
 } from 'react-native-reanimated';
 import { WimHofPhase, RetentionTarget, RoundResult } from '../types/wimHof';
-import { breathAudioEngine } from '../utils/breathAudioEngine';
+import { audioPlayer } from '../utils/audioPlayer';
 import { safeHaptic } from '../utils/haptics';
 
 export const TOTAL_BREATHS_PER_ROUND = 30;
@@ -139,7 +139,7 @@ export function useWimHofEngine() {
   // 1. Recovery Breath Phase (15s Hold on full inhale)
   const startRecoveryPhase = useCallback(() => {
     clearAllTimers();
-    breathAudioEngine.stopRetentionHold();
+    audioPlayer.stopRetentionHold();
 
     const finalElapsed = retentionElapsedRef.current;
     const currentTarget = activeTargetRef.current;
@@ -161,8 +161,8 @@ export function useWimHofEngine() {
 
     safeHaptic.phaseChange('inhale', true);
 
-    // Clear, resonant 528 Hz singing bowl strike signaling 15s recovery inhale
-    breathAudioEngine.playRecovery528Bowl();
+    // Trigger bell.mp3 on the 15-second recovery breath
+    audioPlayer.playBell();
 
     cancelAnimation(breathScale);
     cancelAnimation(phaseProgress);
@@ -191,8 +191,8 @@ export function useWimHofEngine() {
           clearAllTimers();
           safeHaptic.completed(true);
 
-          // Gentle descending triad chime at 0s signalling release & relax
-          breathAudioEngine.playDescendingTriadChime();
+          // Trigger bell.mp3 on 15s recovery completion
+          audioPlayer.playBell();
 
           breathScale.set(
             withTiming(1.0, {
@@ -251,8 +251,8 @@ export function useWimHofEngine() {
 
     safeHaptic.phaseChange('holdOut', true);
 
-    // Stop breath sound, play 432/528 Hz long-decay bowl + ultra-subtle stillness hum
-    breathAudioEngine.startRetentionHold();
+    // Trigger bell.mp3 and start looped ambient.mp3 (volume: 0.25)
+    audioPlayer.startRetentionHold();
 
     cancelAnimation(breathScale);
     cancelAnimation(phaseProgress);
@@ -336,13 +336,13 @@ export function useWimHofEngine() {
         counterScale.set(1.14);
         counterScale.set(withSpring(1.0, { damping: 14, stiffness: 180 }));
 
-        // Paced inhale swell (160 -> 480 Hz over 1.8s)
-        breathAudioEngine.playInhale(INHALE_DURATION_MS / 1000);
+        // Trigger inhale.mp3 at the start of each Inhale phase
+        audioPlayer.playInhale(INHALE_DURATION_MS / 1000);
         safeHaptic.phaseChange('inhale', true);
 
-        // Ethereal harmonic shimmer on Breath #29
-        if (count === 29) {
-          breathAudioEngine.playBreath29Shimmer();
+        // Trigger bell.mp3 on the 30th breath
+        if (isLastBreath) {
+          audioPlayer.playBell();
         }
 
         breathScale.set(
@@ -364,8 +364,8 @@ export function useWimHofEngine() {
           runBreathStepRef.current(count, 'exhale');
         }, INHALE_DURATION_MS);
       } else {
-        // Realistic human exhale sound (520 -> 140 Hz descending over 1.4s)
-        breathAudioEngine.playExhale(EXHALE_DURATION_MS / 1000);
+        // Trigger exhale.mp3 at the start of each Exhale phase
+        audioPlayer.playExhale(EXHALE_DURATION_MS / 1000);
         safeHaptic.phaseChange('exhale', true);
 
         breathScale.set(
@@ -385,8 +385,6 @@ export function useWimHofEngine() {
 
         hyperventilationTimerRef.current = setTimeout(() => {
           if (isLastBreath) {
-            // Bright crystalline Koshi double chime right as 30th exhale finishes
-            breathAudioEngine.playKoshiDoubleChime();
             startRetentionPhase();
           } else {
             runBreathStepRef.current(count + 1, 'inhale');
@@ -405,7 +403,7 @@ export function useWimHofEngine() {
   const startHyperventilation = useCallback(
     (initialCount: number = 1, initialSubPhase: 'inhale' | 'exhale' = 'inhale') => {
       clearAllTimers();
-      breathAudioEngine.stopRetentionHold();
+      audioPlayer.stopRetentionHold();
 
       isPlayingRef.current = true;
       setIsPlaying(true);
@@ -417,11 +415,6 @@ export function useWimHofEngine() {
       breathSubPhaseRef.current = initialSubPhase;
       setBreathSubPhase(initialSubPhase);
 
-      // Round announcement gong when starting from breath 1 (1 strike for Round 1, 2 for Round 2, etc.)
-      if (initialCount === 1 && initialSubPhase === 'inhale') {
-        breathAudioEngine.playRoundAnnouncement(currentRoundRef.current);
-      }
-
       runBreathStepRef.current(initialCount, initialSubPhase);
     },
     [clearAllTimers]
@@ -430,7 +423,7 @@ export function useWimHofEngine() {
   // Advance to next round
   const advanceToNextRound = useCallback(() => {
     clearAllTimers();
-    breathAudioEngine.stopRetentionHold();
+    audioPlayer.stopRetentionHold();
     safeHaptic.selection(true);
 
     const nextRound = currentRoundRef.current + 1;
@@ -447,8 +440,8 @@ export function useWimHofEngine() {
   // Reset entire session
   const resetSession = useCallback(() => {
     clearAllTimers();
-    breathAudioEngine.stopActiveBreath();
-    breathAudioEngine.stopRetentionHold();
+    audioPlayer.stopActiveBreath();
+    audioPlayer.stopRetentionHold();
     safeHaptic.selection(true);
 
     isPlayingRef.current = false;
@@ -493,15 +486,15 @@ export function useWimHofEngine() {
   const togglePlayPause = useCallback(async () => {
     safeHaptic.selection(true);
 
-    // Unlock AudioContext on first user interaction (iOS Safari safe)
-    await breathAudioEngine.unlockAudio();
+    // Pre-load & unlock HTML5 Audio elements on first user interaction (iOS Safari safe)
+    await audioPlayer.unlockAudio();
 
     if (phaseRef.current === 'idle') {
       startHyperventilation(1, 'inhale');
     } else if (phaseRef.current === 'hyperventilation') {
       if (isPlayingRef.current) {
         clearAllTimers();
-        breathAudioEngine.stopActiveBreath();
+        audioPlayer.stopActiveBreath();
         isPlayingRef.current = false;
         setIsPlaying(false);
         cancelAnimation(breathScale);
@@ -516,7 +509,7 @@ export function useWimHofEngine() {
       stopRetention();
     } else if (phaseRef.current === 'recovery') {
       clearAllTimers();
-      breathAudioEngine.playDescendingTriadChime();
+      audioPlayer.playBell();
       safeHaptic.completed(true);
       if (currentRoundRef.current >= totalRoundsRef.current) {
         phaseRef.current = 'sessionComplete';
@@ -576,8 +569,8 @@ export function useWimHofEngine() {
   useEffect(() => {
     return () => {
       clearAllTimers();
-      breathAudioEngine.stopActiveBreath();
-      breathAudioEngine.stopRetentionHold();
+      audioPlayer.stopActiveBreath();
+      audioPlayer.stopRetentionHold();
     };
   }, [clearAllTimers]);
 

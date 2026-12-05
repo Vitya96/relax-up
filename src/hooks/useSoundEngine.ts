@@ -1,12 +1,12 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { BreathPhase } from '../types/breathing';
-import { breathAudioEngine } from '../utils/breathAudioEngine';
+import { audioPlayer } from '../utils/audioPlayer';
 import { safeHaptic } from '../utils/haptics';
 
 export function useSoundEngine() {
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [ambientEnabled, setAmbientEnabled] = useState(true);
-  const [ambientVolume, setAmbientVolume] = useState(0.20);
+  const [ambientVolume, setAmbientVolume] = useState(0.25);
 
   const ambientEnabledRef = useRef(ambientEnabled);
 
@@ -16,21 +16,21 @@ export function useSoundEngine() {
 
   const toggleSound = useCallback(async () => {
     safeHaptic.toggle(true);
-    await breathAudioEngine.unlockAudio();
+    await audioPlayer.unlockAudio();
     setSoundEnabled((prev) => {
       const next = !prev;
-      breathAudioEngine.setEnabled(next);
+      audioPlayer.setEnabled(next);
       return next;
     });
   }, []);
 
   const toggleAmbient = useCallback(async () => {
     safeHaptic.toggle(true);
-    await breathAudioEngine.unlockAudio();
+    await audioPlayer.unlockAudio();
     setAmbientEnabled((prev) => {
       const next = !prev;
       if (!next) {
-        breathAudioEngine.stopAmbient();
+        audioPlayer.stopAmbient();
       }
       return next;
     });
@@ -38,21 +38,21 @@ export function useSoundEngine() {
 
   const playPhaseAudio = useCallback((phase: BreathPhase, duration: number) => {
     if (phase === 'inhale') {
-      breathAudioEngine.playInhale(duration);
+      audioPlayer.playInhale(duration);
     } else if (phase === 'exhale') {
-      breathAudioEngine.playExhale(duration);
+      audioPlayer.playExhale(duration);
     } else if (phase === 'holdIn' || phase === 'holdOut') {
-      breathAudioEngine.stopActiveBreath();
-      breathAudioEngine.playHoldTransitionChime();
+      audioPlayer.stopActiveBreath();
+      audioPlayer.playBell();
     }
   }, []);
 
   const syncAmbientPlayback = useCallback(
     (isActive: boolean) => {
-      if (isActive && ambientEnabledRef.current && breathAudioEngine.isEnabled()) {
-        breathAudioEngine.startAmbient(ambientVolume);
+      if (isActive && ambientEnabledRef.current && audioPlayer.isEnabled()) {
+        audioPlayer.startAmbient(ambientVolume);
       } else {
-        breathAudioEngine.stopAmbient();
+        audioPlayer.stopAmbient();
       }
     },
     [ambientVolume]
@@ -61,7 +61,7 @@ export function useSoundEngine() {
   const updateAmbientVolume = useCallback((vol: number) => {
     const clamped = Math.max(0, Math.min(1, vol));
     setAmbientVolume(clamped);
-    breathAudioEngine.setAmbientVolume(clamped);
+    audioPlayer.setAmbientVolume(clamped);
   }, []);
 
   return {

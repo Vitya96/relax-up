@@ -20,7 +20,7 @@ import { useSoundEngine } from './src/hooks/useSoundEngine';
 import { AbstractCanvas } from './src/components/AbstractCanvas';
 import { BreathingStage } from './src/components/BreathingStage';
 import { WimHofStage } from './src/components/WimHofStage';
-import { breathAudioEngine } from './src/utils/breathAudioEngine';
+import { audioPlayer } from './src/utils/audioPlayer';
 import { safeHaptic } from './src/utils/haptics';
 
 export default function App() {
@@ -48,7 +48,7 @@ export default function App() {
   // Session completion callback
   const handleSessionComplete = useCallback(() => {
     safeHaptic.completed(true);
-    breathAudioEngine.stopActiveBreath();
+    audioPlayer.stopActiveBreath();
     syncAmbientPlayback(false);
   }, [syncAmbientPlayback]);
 
@@ -81,14 +81,14 @@ export default function App() {
   }, [isActive, pattern.id, syncAmbientPlayback]);
 
   const handleResetStandard = useCallback(() => {
-    breathAudioEngine.stopActiveBreath();
+    audioPlayer.stopActiveBreath();
     resetSession();
   }, [resetSession]);
 
   const handleToggleStandardPlay = useCallback(async () => {
-    await breathAudioEngine.unlockAudio();
+    await audioPlayer.unlockAudio();
     if (isActive) {
-      breathAudioEngine.stopActiveBreath();
+      audioPlayer.stopActiveBreath();
     }
     togglePlayPause();
   }, [isActive, togglePlayPause]);
@@ -96,17 +96,17 @@ export default function App() {
   // Handle technique selection
   const handleSelectTechnique = useCallback(
     (newPattern: BreathingPattern) => {
-      breathAudioEngine.stopActiveBreath();
-      breathAudioEngine.stopRetentionHold();
+      audioPlayer.stopActiveBreath();
+      audioPlayer.stopRetentionHold();
       setPattern(newPattern);
       selectPattern(newPattern);
     },
     [selectPattern]
   );
 
-  // Unlock AudioContext on first user interaction (iOS Safari safe)
+  // Unlock HTML5 Audio elements on first user interaction (iOS Safari safe)
   const handleTouchUnlock = useCallback(() => {
-    breathAudioEngine.unlockAudio();
+    audioPlayer.unlockAudio();
   }, []);
 
   // Configure iOS Safari PWA standalone fullscreen tags on Web

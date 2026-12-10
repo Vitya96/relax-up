@@ -125,7 +125,7 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
   } else if (phase === 'outroSpeaking') {
     primaryText = '';
     secondaryText = undefined;
-    phaseLabel = 'ЗАВЕРШЕННЯ';
+    phaseLabel = currentRound >= totalRounds ? 'ЗАВЕРШЕННЯ' : 'НАСТУПНИЙ РАУНД';
     instructionText = 'Слухайте інструкцію...';
   } else if (phase === 'hyperventilation') {
     primaryText = `${breathCount}`;

@@ -1,24 +1,41 @@
 import { Platform } from 'react-native';
 
-export type VoiceCueId = 'start' | 'retention' | 'recovery' | 'finish';
+export type VoiceCueId =
+  | 'start'
+  | 'rhythm'
+  | 'tenLeft'
+  | 'retention'
+  | 'preRecovery'
+  | 'recovery'
+  | 'finish'
+  | 'nextRound';
 
-// Static Metro/Expo requires so all 4 voice MP3 files are bundled into dist/
+// Static Metro/Expo requires so all 8 voice MP3 files are bundled into dist/
 const VOICE_ASSETS: Record<VoiceCueId, unknown> = {
   start: require('../../assets/audio/voice/01_start.mp3'),
+  rhythm: require('../../assets/audio/voice/01b_rhythm.mp3'),
+  tenLeft: require('../../assets/audio/voice/01c_ten_left.mp3'),
   retention: require('../../assets/audio/voice/02_retention.mp3'),
+  preRecovery: require('../../assets/audio/voice/02b_pre_recovery.mp3'),
   recovery: require('../../assets/audio/voice/03_recovery.mp3'),
   finish: require('../../assets/audio/voice/04_finish.mp3'),
+  nextRound: require('../../assets/audio/voice/05_next_round.mp3'),
 };
 
 const FALLBACK_TEXTS: Record<VoiceCueId, string> = {
   start:
     'Приготуйтеся... Займіть зручне положення. Починаємо практику: тридцять глибоких вдихів та спокійних видихів.',
+  rhythm: 'Тримайте плавний, глибокий ритм.',
+  tenLeft: 'Залишилось десять вдихів.',
   retention:
     'Останній глибокий вдих... повністю видихніть повітря і затримайте дихання. Розслабте тіло.',
+  preRecovery: 'Приготуйтеся... видихніть залишок повітря.',
   recovery:
     "Час вийшов. Зробіть глибокий, повний вдих і затримайте дихання на п'ятнадцять секунд.",
   finish:
     'Плавно видихніть. Вправу завершено, відчуйте спокій у тілі.',
+  nextRound:
+    'Чудово. Починаємо наступний раунд, тридцять глибоких вдихів.',
 };
 
 const DEFAULT_SAFETY_TIMEOUT_MS = 28000;
@@ -42,6 +59,7 @@ class VoiceGuideEngine {
 
   private audioElements: Partial<Record<VoiceCueId, HTMLAudioElement>> = {};
   private activeElement: HTMLAudioElement | null = null;
+  private activeOverlayElement: HTMLAudioElement | null = null;
 
   // Token incremented on stop()/cancel() so interrupted cues never trigger next phases
   private activeToken = 0;
@@ -136,7 +154,7 @@ class VoiceGuideEngine {
   }
 
   /**
-   * Pre-load and unlock all 4 bundled MP3 HTMLAudioElements + SpeechSynthesis
+   * Pre-load and unlock all 8 bundled MP3 HTMLAudioElements + SpeechSynthesis
    * on the user's initial Play tap for iOS Safari / Mobile PWA compatibility.
    */
   public async unlockVoice(): Promise<void> {
@@ -190,8 +208,21 @@ class VoiceGuideEngine {
     }
   }
 
+  public stopOverlay(): void {
+    if (this.activeOverlayElement) {
+      try {
+        this.activeOverlayElement.onended = null;
+        this.activeOverlayElement.onerror = null;
+        this.activeOverlayElement.pause();
+        this.activeOverlayElement.currentTime = 0;
+      } catch {}
+      this.activeOverlayElement = null;
+    }
+  }
+
   public stop(): void {
     this.activeToken += 1;
+    this.stopOverlay();
 
     if (this.activeElement) {
       try {
@@ -212,9 +243,64 @@ class VoiceGuideEngine {
   }
 
   /**
-   * Strictly sequential cue playback:
-   * Plays bundled studio MP3 (`01_start.mp3`, `02_retention.mp3`, `03_recovery.mp3`, `04_finish.mp3`)
-   * and strictly awaits `onended` before returning. Falls back gracefully to uk-UA speechSynthesis on error.
+   * Non-blocking overlay cue (01b_rhythm, 01c_ten_left, 02b_pre_recovery)
+   * Plays smoothly alongside active breathing/retention without pausing animation.
+   */
+  public playOverlayCue(
+    cueId: VoiceCueId,
+    onEnded?: () => void,
+    volume: number = 0.9
+  ): void {
+    if (!this.enabled || Platform.OS !== 'web') {
+      onEnded?.();
+      return;
+    }
+
+    this.ensureElements();
+    this.stopOverlay();
+
+    const el = this.audioElements[cueId];
+    if (!el) {
+      onEnded?.();
+      return;
+    }
+
+    this.activeOverlayElement = el;
+    el.onended = () => {
+      el.onended = null;
+      el.onerror = null;
+      if (this.activeOverlayElement === el) {
+        this.activeOverlayElement = null;
+      }
+      onEnded?.();
+    };
+    el.onerror = () => {
+      el.onended = null;
+      el.onerror = null;
+      if (this.activeOverlayElement === el) {
+        this.activeOverlayElement = null;
+      }
+      onEnded?.();
+    };
+
+    try {
+      el.muted = false;
+      el.volume = Math.max(0, Math.min(1, volume));
+      el.currentTime = 0;
+      const playPromise = el.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => {
+          onEnded?.();
+        });
+      }
+    } catch {
+      onEnded?.();
+    }
+  }
+
+  /**
+   * Strictly sequential cue playback (01_start, 02_retention, 03_recovery, 04_finish, 05_next_round):
+   * Plays bundled studio MP3 and strictly awaits `onended` before returning.
    */
   public async playSequentialCue(
     cueId: VoiceCueId,
@@ -225,6 +311,8 @@ class VoiceGuideEngine {
     }
 
     this.ensureElements();
+    this.stopOverlay();
+
     const token = ++this.activeToken;
     onSpeakingChange?.(true);
 
@@ -242,7 +330,6 @@ class VoiceGuideEngine {
         }
       }
 
-      // Fallback cleanly to natural uk-UA speechSynthesis if MP3 element errored
       await this.playTtsWithTimeout(FALLBACK_TEXTS[cueId], token);
       if (token !== this.activeToken) {
         onSpeakingChange?.(false);
@@ -295,7 +382,6 @@ class VoiceGuideEngine {
         resolve(success);
       };
 
-      // Use actual audio duration + 3s cushion when known, else safe 28s ceiling
       const initialGuardMs =
         Number.isFinite(el.duration) && el.duration > 0
           ? Math.ceil((el.duration + 3) * 1000)

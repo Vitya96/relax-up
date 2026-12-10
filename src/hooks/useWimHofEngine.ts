@@ -9,7 +9,11 @@ import {
   cancelAnimation,
 } from 'react-native-reanimated';
 import { WimHofPhase, RetentionTarget, RoundResult } from '../types/wimHof';
-import { audioPlayer, AMBIENT_VOICE_DUCK_VOLUME } from '../utils/audioPlayer';
+import {
+  audioPlayer,
+  AMBIENT_RETENTION_VOLUME,
+  AMBIENT_VOICE_DUCK_VOLUME,
+} from '../utils/audioPlayer';
 import { voiceGuide } from '../utils/voiceGuide';
 import { safeHaptic } from '../utils/haptics';
 
@@ -193,17 +197,21 @@ export function useWimHofEngine() {
     );
     glowOpacity.set(withTiming(0.35, { duration: 1200 }));
 
-    // Enter OUTRO_SPEAKING state & await completion audio.onended
+    const isFinalRound = currentRoundRef.current >= totalRoundsRef.current;
+
+    // Enter OUTRO_SPEAKING state & await completion or next-round audio.onended
     phaseRef.current = 'outroSpeaking';
     setPhase('outroSpeaking');
     audioPlayer.duckForVoice(true);
 
-    const cueResult = await voiceGuide.playSequentialCue('finish');
+    const cueResult = await voiceGuide.playSequentialCue(
+      isFinalRound ? 'finish' : 'nextRound'
+    );
     if (cueResult.cancelled || phaseRef.current !== 'outroSpeaking') {
       return;
     }
 
-    if (currentRoundRef.current >= totalRoundsRef.current) {
+    if (isFinalRound) {
       audioPlayer.stopAmbient();
       phaseRef.current = 'sessionComplete';
       setPhase('sessionComplete');
@@ -211,20 +219,7 @@ export function useWimHofEngine() {
       setIsPlaying(false);
     } else {
       audioPlayer.duckForVoice(false);
-      phaseRef.current = 'roundSummary';
-      setPhase('roundSummary');
-      setRestSecondsLeft(5);
-
-      restTimerRef.current = setInterval(() => {
-        setRestSecondsLeft((r) => {
-          if (r <= 1) {
-            if (restTimerRef.current) clearInterval(restTimerRef.current);
-            advanceToNextRoundRef.current();
-            return 0;
-          }
-          return r - 1;
-        });
-      }, 1000);
+      advanceToNextRoundRef.current();
     }
   }, [breathScale, clearAllTimers, glowOpacity, liquidLevel]);
 
@@ -408,6 +403,11 @@ export function useWimHofEngine() {
 
         audioPlayer.playRetentionTick();
 
+        if (targetSec > 10 && remaining === 4 && voiceGuide.isEnabled()) {
+          audioPlayer.duckForVoice(true, AMBIENT_RETENTION_VOLUME);
+          voiceGuide.playOverlayCue('preRecovery', undefined, 0.9);
+        }
+
         if (elapsed % 30 === 0) {
           audioPlayer.playMilestoneChime();
           setRetentionMilestoneText(formatMilestoneMessage(remaining, true));
@@ -484,6 +484,19 @@ export function useWimHofEngine() {
 
         audioPlayer.playInhale(INHALE_DURATION_MS / 1000);
         safeHaptic.phaseChange('inhale', true);
+
+        if (count === 20 && voiceGuide.isEnabled()) {
+          audioPlayer.duckForVoice(true);
+          voiceGuide.playOverlayCue(
+            'tenLeft',
+            () => {
+              if (phaseRef.current === 'hyperventilation') {
+                audioPlayer.duckForVoice(false);
+              }
+            },
+            0.82
+          );
+        }
 
         breathScale.set(
           withTiming(1.65, {
@@ -615,9 +628,21 @@ export function useWimHofEngine() {
     }
 
     startHyperventilation(1, 'inhale');
+    if (voiceGuide.isEnabled()) {
+      audioPlayer.duckForVoice(true);
+      voiceGuide.playOverlayCue(
+        'rhythm',
+        () => {
+          if (phaseRef.current === 'hyperventilation') {
+            audioPlayer.duckForVoice(false);
+          }
+        },
+        0.92
+      );
+    }
   }, [clearAllTimers, glowOpacity, liquidLevel, startHyperventilation]);
 
-  // Advance to next round
+  // Advance to next round immediately after 05_next_round.mp3 completes
   const advanceToNextRound = useCallback(() => {
     clearAllTimers();
     safeHaptic.selection(true);
@@ -626,8 +651,8 @@ export function useWimHofEngine() {
     currentRoundRef.current = nextRound;
     setCurrentRound(nextRound);
 
-    void startRoundWithVoiceIntro();
-  }, [clearAllTimers, startRoundWithVoiceIntro]);
+    startHyperventilation(1, 'inhale');
+  }, [clearAllTimers, startHyperventilation]);
 
   useEffect(() => {
     advanceToNextRoundRef.current = advanceToNextRound;
@@ -710,11 +735,15 @@ export function useWimHofEngine() {
       } else if (current === 'recoveryIntroSpeaking') {
         startRecoveryPhase();
       } else if (current === 'outroSpeaking') {
-        audioPlayer.stopAmbient();
-        phaseRef.current = 'sessionComplete';
-        setPhase('sessionComplete');
-        isPlayingRef.current = false;
-        setIsPlaying(false);
+        if (currentRoundRef.current >= totalRoundsRef.current) {
+          audioPlayer.stopAmbient();
+          phaseRef.current = 'sessionComplete';
+          setPhase('sessionComplete');
+          isPlayingRef.current = false;
+          setIsPlaying(false);
+        } else {
+          advanceToNextRound();
+        }
       }
     } else if (phaseRef.current === 'hyperventilation') {
       if (isPlayingRef.current) {

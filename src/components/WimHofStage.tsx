@@ -21,6 +21,7 @@ import {
 } from '../hooks/useWimHofEngine';
 import { VesselStage } from './VesselStage';
 import { SessionResultModal } from './SessionResultModal';
+import { VolumeSliderControl } from './VolumeSliderControl';
 
 function formatTime(seconds: number): string {
   const m = Math.floor(seconds / 60);
@@ -31,11 +32,19 @@ function formatTime(seconds: number): string {
 interface WimHofStageProps {
   currentPattern: BreathingPattern;
   onSelectPattern: (p: BreathingPattern) => void;
+  ambientVolume: number;
+  soundEnabled: boolean;
+  onChangeAmbientVolume: (vol: number) => void;
+  onToggleSound: () => void;
 }
 
 export const WimHofStage: React.FC<WimHofStageProps> = ({
   currentPattern,
   onSelectPattern,
+  ambientVolume,
+  soundEnabled,
+  onChangeAmbientVolume,
+  onToggleSound,
 }) => {
   const {
     isPlaying,
@@ -58,6 +67,7 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
     setTotalRounds,
     handleSelectRetentionTarget,
     stopRetention,
+    skipToRetention,
     advanceToNextRound,
     togglePlayPause,
     resetSession,
@@ -81,7 +91,6 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
   };
 
   const isCurrentlyRunning = isPlaying && phase === 'hyperventilation';
-  const canReset = phase !== 'idle' || roundHistory.length > 0;
 
   let primaryText = '30';
   let secondaryText: string | undefined;
@@ -98,12 +107,12 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
   } else if (phase === 'hyperventilation') {
     primaryText = `${breathCount}`;
     secondaryText = ` / ${TOTAL_BREATHS_PER_ROUND}`;
-    phaseLabel = breathSubPhase === 'inhale' ? 'ВДИХ' : 'ВИДИХ';
+    phaseLabel = breathSubPhase === 'inhale' ? 'ГЛИБОКИЙ ВДИХ' : 'ВИДИХ';
     instructionText =
       breathCount === TOTAL_BREATHS_PER_ROUND
-        ? 'Останній вдих і видих'
-        : breathCount === 29
-        ? 'Передостанній вдих'
+        ? 'Останній вдих і повний видих'
+        : breathCount >= 28
+        ? 'Залишилось три вдихи'
         : breathSubPhase === 'inhale'
         ? 'Наповніть легені'
         : 'Відпустіть повітря';
@@ -145,8 +154,8 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
             styles.segmentedBar,
             Platform.OS === 'web'
               ? ({
-                  backdropFilter: 'blur(16px)',
-                  WebkitBackdropFilter: 'blur(16px)',
+                  backdropFilter: 'blur(20px)',
+                  WebkitBackdropFilter: 'blur(20px)',
                 } as any)
               : null,
           ]}
@@ -207,46 +216,27 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
           )}
         </TouchableOpacity>
 
-        <View style={styles.rightHeaderGroup}>
-          {canReset && (
-            <TouchableOpacity
-              activeOpacity={0.75}
-              onPress={resetSession}
-              style={styles.miniResetChip}
-              accessibilityLabel="Скинути сесію"
-            >
-              <Ionicons
-                name="refresh"
-                size={12}
-                color={NATURE_THEME.colors.textSecondary}
-              />
-              <Text style={styles.miniResetText}>Спочатку</Text>
-            </TouchableOpacity>
-          )}
-
-          <View style={styles.phaseBadge}>
-            <Text style={styles.phaseStatusText}>
-              {phase === 'idle' && 'Готовий до старту'}
-              {phase === 'hyperventilation' &&
-                (isPlaying
-                  ? `${breathCount} / ${TOTAL_BREATHS_PER_ROUND}`
-                  : `Пауза (${breathCount}/30)`)}
-              {phase === 'retention' &&
-                (activeTarget > 0
-                  ? `Затримка ${formatTime(activeTarget)}`
-                  : 'Вільна затримка')}
-              {phase === 'recovery' && 'Відновлення 15с'}
-              {phase === 'roundSummary' && `Перепочинок ${restSecondsLeft}с`}
-              {phase === 'sessionComplete' && 'Завершено'}
-            </Text>
-          </View>
+        <View style={styles.phaseBadge}>
+          <Text style={styles.phaseStatusText}>
+            {phase === 'idle' && 'Готовий до старту'}
+            {phase === 'hyperventilation' &&
+              (isPlaying
+                ? `${breathCount} / ${TOTAL_BREATHS_PER_ROUND}`
+                : `Пауза (${breathCount}/30)`)}
+            {phase === 'retention' &&
+              (activeTarget > 0
+                ? `Затримка ${formatTime(activeTarget)}`
+                : 'Вільна затримка')}
+            {phase === 'recovery' && 'Відновлення 15с'}
+            {phase === 'roundSummary' && `Перепочинок ${restSecondsLeft}с`}
+            {phase === 'sessionComplete' && 'Завершено'}
+          </Text>
         </View>
       </View>
 
-      {/* 3. Minimalist Target Retention Selector Pills */}
+      {/* 3. Horizontally Scrollable Target Retention Pills (44px+ touch targets) */}
       {phase === 'idle' && (
         <View style={styles.retentionSelectorContainer}>
-          <Text style={styles.retentionSelectorTitle}>Цільова затримка</Text>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -282,7 +272,7 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
         </View>
       )}
 
-      {/* 4. High-End Frosted Glass "Breathing Capsule" */}
+      {/* 4. Central Liquid Glass Breathing Vessel */}
       <VesselStage
         liquidLevel={liquidLevel}
         glowOpacity={glowOpacity}
@@ -297,122 +287,194 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
         instructionText={instructionText}
       />
 
-      {/* 5. Luxury Haptic Jewel Master Button (72x72px) */}
+      {/* 5. Master Play/Pause (72x72px) flanked by Reset & Skip-to-Retention */}
       <View style={styles.actionContainer}>
         {phase === 'retention' ? (
-          <TouchableOpacity
-            activeOpacity={0.82}
-            onPress={stopRetention}
-            style={[
-              styles.jewelPillButton,
-              Platform.OS === 'web'
-                ? ({
-                    boxShadow: '0 0 32px rgba(232, 213, 181, 0.22)',
-                    backdropFilter: 'blur(16px)',
-                  } as any)
-                : null,
-            ]}
-          >
-            <LinearGradient
-              colors={['rgba(232, 213, 181, 0.20)', 'rgba(19, 78, 74, 0.45)']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.jewelPillGradient}
+          <View style={styles.controlsRow}>
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={resetSession}
+              style={styles.flankButton}
+              accessibilityLabel="Скинути сесію"
             >
-              <Text style={styles.jewelPillText}>Вдихнути зараз</Text>
-            </LinearGradient>
-          </TouchableOpacity>
-        ) : phase === 'roundSummary' ? (
-          <TouchableOpacity
-            activeOpacity={0.82}
-            onPress={advanceToNextRound}
-            style={[
-              styles.jewelPillButton,
-              Platform.OS === 'web'
-                ? ({
-                    boxShadow: '0 0 32px rgba(94, 234, 212, 0.22)',
-                    backdropFilter: 'blur(16px)',
-                  } as any)
-                : null,
-            ]}
-          >
-            <LinearGradient
-              colors={['rgba(94, 234, 212, 0.20)', 'rgba(19, 78, 74, 0.45)']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.jewelPillGradient}
-            >
-              <Text style={styles.jewelPillText}>
-                Почати раунд {currentRound + 1}
-              </Text>
-            </LinearGradient>
-          </TouchableOpacity>
-        ) : (
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={togglePlayPause}
-            style={[
-              styles.masterButton,
-              Platform.OS === 'web'
-                ? ({
-                    boxShadow: '0 0 35px rgba(94, 234, 212, 0.25)',
-                    backdropFilter: 'blur(20px)',
-                    WebkitBackdropFilter: 'blur(20px)',
-                  } as any)
-                : null,
-            ]}
-            accessibilityLabel={isCurrentlyRunning ? 'Пауза' : 'Старт'}
-          >
-            <LinearGradient
-              colors={[
-                'rgba(255, 255, 255, 0.14)',
-                'rgba(19, 78, 74, 0.36)',
-                'rgba(255, 255, 255, 0.04)',
-              ]}
-              start={{ x: 0.2, y: 0 }}
-              end={{ x: 0.8, y: 1 }}
-              style={StyleSheet.absoluteFill}
-            />
+              <Ionicons
+                name="refresh-outline"
+                size={20}
+                color={NATURE_THEME.colors.textSecondary}
+              />
+            </TouchableOpacity>
 
-            {/* Refined thin-line Play / Pause symbol in pure platinum white */}
-            <Svg width={28} height={28} viewBox="0 0 28 28">
-              {isCurrentlyRunning ? (
-                <>
-                  <Line
-                    x1="10"
-                    y1="6.5"
-                    x2="10"
-                    y2="21.5"
+            <TouchableOpacity
+              activeOpacity={0.82}
+              onPress={stopRetention}
+              style={[
+                styles.jewelPillButton,
+                Platform.OS === 'web'
+                  ? ({
+                      boxShadow: '0 0 32px rgba(232, 213, 181, 0.24)',
+                      backdropFilter: 'blur(16px)',
+                    } as any)
+                  : null,
+              ]}
+            >
+              <LinearGradient
+                colors={['rgba(232, 213, 181, 0.22)', 'rgba(19, 78, 74, 0.48)']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.jewelPillGradient}
+              >
+                <Text style={styles.jewelPillText}>Вдихнути зараз</Text>
+              </LinearGradient>
+            </TouchableOpacity>
+
+            <View style={styles.flankSpacer} />
+          </View>
+        ) : phase === 'roundSummary' ? (
+          <View style={styles.controlsRow}>
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={resetSession}
+              style={styles.flankButton}
+              accessibilityLabel="Скинути сесію"
+            >
+              <Ionicons
+                name="refresh-outline"
+                size={20}
+                color={NATURE_THEME.colors.textSecondary}
+              />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              activeOpacity={0.82}
+              onPress={advanceToNextRound}
+              style={[
+                styles.jewelPillButton,
+                Platform.OS === 'web'
+                  ? ({
+                      boxShadow: '0 0 32px rgba(94, 234, 212, 0.24)',
+                      backdropFilter: 'blur(16px)',
+                    } as any)
+                  : null,
+              ]}
+            >
+              <LinearGradient
+                colors={['rgba(94, 234, 212, 0.22)', 'rgba(19, 78, 74, 0.48)']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.jewelPillGradient}
+              >
+                <Text style={styles.jewelPillText}>
+                  Почати раунд {currentRound + 1}
+                </Text>
+              </LinearGradient>
+            </TouchableOpacity>
+
+            <View style={styles.flankSpacer} />
+          </View>
+        ) : (
+          <View style={styles.controlsRow}>
+            {/* Left Flank: Reset */}
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={resetSession}
+              style={styles.flankButton}
+              accessibilityLabel="Скинути сесію"
+            >
+              <Ionicons
+                name="refresh-outline"
+                size={20}
+                color={NATURE_THEME.colors.textSecondary}
+              />
+            </TouchableOpacity>
+
+            {/* Center: Master Play / Pause 72x72 with golden-mint halo */}
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={togglePlayPause}
+              style={[
+                styles.masterButton,
+                Platform.OS === 'web'
+                  ? ({
+                      boxShadow:
+                        '0 0 36px rgba(138, 227, 195, 0.26), 0 0 18px rgba(232, 213, 181, 0.18)',
+                      backdropFilter: 'blur(20px)',
+                      WebkitBackdropFilter: 'blur(20px)',
+                    } as any)
+                  : null,
+              ]}
+              accessibilityLabel={isCurrentlyRunning ? 'Пауза' : 'Старт'}
+            >
+              <LinearGradient
+                colors={[
+                  'rgba(232, 213, 181, 0.16)',
+                  'rgba(19, 78, 74, 0.38)',
+                  'rgba(138, 227, 195, 0.10)',
+                ]}
+                start={{ x: 0.2, y: 0 }}
+                end={{ x: 0.8, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
+
+              <Svg width={28} height={28} viewBox="0 0 28 28">
+                {isCurrentlyRunning ? (
+                  <>
+                    <Line
+                      x1="10"
+                      y1="6.5"
+                      x2="10"
+                      y2="21.5"
+                      stroke="#F7F8FA"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                    />
+                    <Line
+                      x1="18"
+                      y1="6.5"
+                      x2="18"
+                      y2="21.5"
+                      stroke="#F7F8FA"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                    />
+                  </>
+                ) : (
+                  <Polygon
+                    points="9.5,6 22,14 9.5,22"
+                    fill="rgba(247, 248, 250, 0.14)"
                     stroke="#F7F8FA"
-                    strokeWidth="2"
-                    strokeLinecap="round"
+                    strokeWidth="1.8"
+                    strokeLinejoin="round"
                   />
-                  <Line
-                    x1="18"
-                    y1="6.5"
-                    x2="18"
-                    y2="21.5"
-                    stroke="#F7F8FA"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                  />
-                </>
-              ) : (
-                <Polygon
-                  points="9.5,6 22,14 9.5,22"
-                  fill="rgba(247, 248, 250, 0.12)"
-                  stroke="#F7F8FA"
-                  strokeWidth="1.8"
-                  strokeLinejoin="round"
-                />
-              )}
-            </Svg>
-          </TouchableOpacity>
+                )}
+              </Svg>
+            </TouchableOpacity>
+
+            {/* Right Flank: Skip to Retention */}
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={skipToRetention}
+              style={styles.flankButton}
+              accessibilityLabel="Перейти до затримки"
+            >
+              <Ionicons
+                name="play-skip-forward-outline"
+                size={19}
+                color={NATURE_THEME.colors.champagneGold}
+              />
+            </TouchableOpacity>
+          </View>
         )}
       </View>
 
-      {/* 6. Refined Minimalist Bottom Card & Soft Amber Safety Badge */}
-      <View style={styles.cardContainer}>
+      {/* 6. Accessible Background Volume Slider (25% default) & Info Card */}
+      <View style={styles.bottomSection}>
+        <VolumeSliderControl
+          volume={ambientVolume}
+          soundEnabled={soundEnabled}
+          onChangeVolume={onChangeAmbientVolume}
+          onToggleMute={onToggleSound}
+        />
+
         <View
           style={[
             styles.descriptionCard,
@@ -424,24 +486,6 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
               : null,
           ]}
         >
-          <View style={styles.cardTopRow}>
-            <View style={styles.cardTitleWrap}>
-              <Text style={styles.cardTechniqueTitle}>Метод Віма Хофа</Text>
-              <Text style={styles.cardTagline}>
-                {phase === 'hyperventilation' &&
-                  '30 глибоких вдихів та природних м’яких видихів'}
-                {phase === 'retention' &&
-                  'Спокійна затримка на видиху з тихим пульсом'}
-                {phase === 'recovery' &&
-                  'Повний вдих та утримання повітря 15 секунд'}
-                {phase === 'roundSummary' &&
-                  'М’який перепочинок перед наступним раундом'}
-                {(phase === 'idle' || phase === 'sessionComplete') &&
-                  'Енергія, ясність розуму та глибоке перезавантаження'}
-              </Text>
-            </View>
-          </View>
-
           <View style={styles.amberAlertPill}>
             <Ionicons
               name="sparkles-outline"
@@ -483,30 +527,33 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 4,
-    ...(Platform.OS === 'web' ? { height: '100dvh' as any } : {}),
+    paddingVertical: 2,
   },
   switcherOuter: {
     width: '100%',
     paddingHorizontal: 14,
-    paddingVertical: 2,
   },
   segmentedBar: {
     backgroundColor: NATURE_THEME.colors.glassSegmentBg,
     borderWidth: 1,
     borderColor: NATURE_THEME.colors.glassSegmentBorder,
     borderRadius: 30,
-    padding: 4,
+    padding: 3,
   },
   switcherScroll: {
     gap: 4,
     alignItems: 'center',
   },
   segmentTab: {
+    minHeight: 40,
+    justifyContent: 'center',
     paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingVertical: 6,
     borderRadius: 24,
     backgroundColor: 'transparent',
   },
@@ -528,53 +575,34 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     width: '100%',
-    paddingHorizontal: 18,
-    marginVertical: 1,
-  },
-  rightHeaderGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+    paddingHorizontal: 16,
   },
   roundChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
+    minHeight: 34,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: NATURE_THEME.radius.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: NATURE_THEME.colors.cardBg,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: NATURE_THEME.colors.cardBorder,
   },
   roundChipText: {
     fontSize: 11,
     fontWeight: '600',
     color: NATURE_THEME.colors.textPrimary,
   },
-  miniResetChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: NATURE_THEME.radius.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  miniResetText: {
-    fontSize: 10.5,
-    fontWeight: '500',
-    color: NATURE_THEME.colors.textSecondary,
-  },
   phaseBadge: {
+    minHeight: 34,
+    justifyContent: 'center',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: NATURE_THEME.radius.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: NATURE_THEME.colors.cardBg,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.07)',
+    borderColor: NATURE_THEME.colors.cardBorder,
   },
   phaseStatusText: {
     fontSize: 11,
@@ -584,38 +612,33 @@ const styles = StyleSheet.create({
   },
   retentionSelectorContainer: {
     width: '100%',
-    paddingHorizontal: 16,
-    marginVertical: 2,
-  },
-  retentionSelectorTitle: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: 'rgba(255, 255, 255, 0.45)',
-    textTransform: 'uppercase',
-    marginBottom: 4,
-    marginLeft: 4,
-    letterSpacing: 1.2,
+    paddingHorizontal: 14,
   },
   retentionScroll: {
     gap: 6,
     paddingVertical: 2,
+    alignItems: 'center',
   },
   retentionTargetPill: {
+    minHeight: 38,
+    minWidth: 50,
+    alignItems: 'center',
+    justifyContent: 'center',
     paddingHorizontal: 12,
-    paddingVertical: 5,
+    paddingVertical: 6,
     borderRadius: NATURE_THEME.radius.pill,
     backgroundColor: 'rgba(255, 255, 255, 0.03)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.09)',
+    borderColor: 'rgba(255, 255, 255, 0.10)',
   },
   retentionTargetPillActive: {
-    backgroundColor: 'rgba(232, 213, 181, 0.10)',
+    backgroundColor: 'rgba(232, 213, 181, 0.12)',
     borderColor: NATURE_THEME.colors.champagneGold,
   },
   retentionTargetText: {
-    fontSize: 11,
+    fontSize: 11.5,
     fontWeight: '500',
-    color: 'rgba(255, 255, 255, 0.55)',
+    color: 'rgba(255, 255, 255, 0.6)',
   },
   retentionTargetTextActive: {
     color: NATURE_THEME.colors.champagneGold,
@@ -625,8 +648,29 @@ const styles = StyleSheet.create({
     width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 76,
-    marginVertical: 2,
+    minHeight: 74,
+  },
+  controlsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '100%',
+    paddingHorizontal: 24,
+    gap: 24,
+  },
+  flankButton: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: NATURE_THEME.colors.cardBg,
+    borderWidth: 1,
+    borderColor: NATURE_THEME.colors.cardBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  flankSpacer: {
+    width: 46,
+    height: 46,
   },
   masterButton: {
     width: 72,
@@ -636,16 +680,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.24)',
-    shadowColor: '#5EEAD4',
+    borderColor: 'rgba(232, 213, 181, 0.35)',
+    shadowColor: '#8AE3C3',
     shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.28,
+    shadowOpacity: 0.3,
     shadowRadius: 22,
     elevation: 10,
   },
   jewelPillButton: {
-    width: '76%',
-    maxWidth: 270,
+    flex: 1,
+    maxWidth: 220,
     height: 48,
     borderRadius: NATURE_THEME.radius.pill,
     overflow: 'hidden',
@@ -668,38 +712,18 @@ const styles = StyleSheet.create({
     color: '#F7F8FA',
     letterSpacing: 0.5,
   },
-  cardContainer: {
+  bottomSection: {
     width: '100%',
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
+    gap: 6,
     marginBottom: 2,
   },
   descriptionCard: {
     backgroundColor: NATURE_THEME.colors.cardBg,
     borderWidth: 1,
     borderColor: NATURE_THEME.colors.cardBorder,
-    borderRadius: NATURE_THEME.radius.lg,
-    padding: 12,
-  },
-  cardTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 4,
-  },
-  cardTitleWrap: {
-    flex: 1,
-  },
-  cardTechniqueTitle: {
-    fontSize: 13.5,
-    fontWeight: '700',
-    color: NATURE_THEME.colors.textPrimary,
-    letterSpacing: 0.3,
-  },
-  cardTagline: {
-    fontSize: 10.5,
-    fontWeight: '500',
-    color: NATURE_THEME.colors.auroraMint,
-    marginTop: 2,
+    borderRadius: NATURE_THEME.radius.md,
+    padding: 9,
   },
   amberAlertPill: {
     flexDirection: 'row',
@@ -708,9 +732,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(251, 191, 36, 0.20)',
     borderRadius: 10,
-    paddingHorizontal: 9,
-    paddingVertical: 6,
-    marginTop: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
   },
   amberAlertText: {
     flex: 1,
@@ -724,8 +747,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexWrap: 'wrap',
     gap: 6,
-    marginTop: 7,
-    paddingTop: 6,
+    marginTop: 6,
+    paddingTop: 5,
     borderTopWidth: 1,
     borderTopColor: 'rgba(255, 255, 255, 0.06)',
   },
@@ -734,7 +757,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 2,
     borderRadius: 6,
     backgroundColor: 'rgba(255, 255, 255, 0.05)',
     borderWidth: 1,

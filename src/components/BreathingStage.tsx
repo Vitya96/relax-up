@@ -16,6 +16,7 @@ import { BREATHING_PATTERNS } from '../constants/patterns';
 import { NATURE_THEME } from '../constants/theme';
 import { safeHaptic } from '../utils/haptics';
 import { VesselStage } from './VesselStage';
+import { VolumeSliderControl } from './VolumeSliderControl';
 
 interface BreathingStageProps {
   pattern: BreathingPattern;
@@ -30,6 +31,10 @@ interface BreathingStageProps {
   glowOpacity: SharedValue<number>;
   ambientEnabled: boolean;
   onToggleAmbient: () => void;
+  ambientVolume: number;
+  soundEnabled: boolean;
+  onChangeAmbientVolume: (vol: number) => void;
+  onToggleSound: () => void;
 }
 
 export const BreathingStage: React.FC<BreathingStageProps> = ({
@@ -45,6 +50,10 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
   glowOpacity,
   ambientEnabled,
   onToggleAmbient,
+  ambientVolume,
+  soundEnabled,
+  onChangeAmbientVolume,
+  onToggleSound,
 }) => {
   const accent = pattern.theme.accent;
   const accentGlow = pattern.theme.accentGlow;
@@ -55,8 +64,7 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
     onSelectPattern(p);
   };
 
-  const isHoldEmpty =
-    isActive && currentPhaseConfig?.phase === 'holdOut';
+  const isHoldEmpty = isActive && currentPhaseConfig?.phase === 'holdOut';
 
   const vesselLiquidColors: [string, string, string] =
     pattern.id === 'relax-478'
@@ -72,8 +80,8 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
             styles.segmentedBar,
             Platform.OS === 'web'
               ? ({
-                  backdropFilter: 'blur(16px)',
-                  WebkitBackdropFilter: 'blur(16px)',
+                  backdropFilter: 'blur(20px)',
+                  WebkitBackdropFilter: 'blur(20px)',
                 } as any)
               : null,
           ]}
@@ -110,7 +118,7 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
         </View>
       </View>
 
-      {/* 2. Luxury Frosted Glass Breathing Capsule */}
+      {/* 2. Luxury Frosted Glass Breathing Vessel */}
       <VesselStage
         liquidLevel={liquidLevel}
         glowOpacity={glowOpacity}
@@ -160,7 +168,8 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
             styles.playButton,
             Platform.OS === 'web'
               ? ({
-                  boxShadow: '0 0 35px rgba(94, 234, 212, 0.25)',
+                  boxShadow:
+                    '0 0 36px rgba(138, 227, 195, 0.26), 0 0 18px rgba(232, 213, 181, 0.18)',
                   backdropFilter: 'blur(20px)',
                   WebkitBackdropFilter: 'blur(20px)',
                 } as any)
@@ -170,9 +179,9 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
         >
           <LinearGradient
             colors={[
-              'rgba(255, 255, 255, 0.14)',
-              'rgba(19, 78, 74, 0.36)',
-              'rgba(255, 255, 255, 0.04)',
+              'rgba(232, 213, 181, 0.16)',
+              'rgba(19, 78, 74, 0.38)',
+              'rgba(138, 227, 195, 0.10)',
             ]}
             start={{ x: 0.2, y: 0 }}
             end={{ x: 0.8, y: 1 }}
@@ -204,7 +213,7 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
             ) : (
               <Polygon
                 points="9.5,6 22,14 9.5,22"
-                fill="rgba(247, 248, 250, 0.12)"
+                fill="rgba(247, 248, 250, 0.14)"
                 stroke="#F7F8FA"
                 strokeWidth="1.8"
                 strokeLinejoin="round"
@@ -237,8 +246,15 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
         </TouchableOpacity>
       </View>
 
-      {/* 4. Dark Glass Bottom Info Card */}
-      <View style={styles.cardContainer}>
+      {/* 4. Volume Control & Dark Glass Info Card */}
+      <View style={styles.bottomSection}>
+        <VolumeSliderControl
+          volume={ambientVolume}
+          soundEnabled={soundEnabled && ambientEnabled}
+          onChangeVolume={onChangeAmbientVolume}
+          onToggleMute={onToggleSound}
+        />
+
         <View
           style={[
             styles.descriptionCard,
@@ -296,29 +312,33 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 6,
+    paddingVertical: 2,
   },
   switcherOuter: {
     width: '100%',
     paddingHorizontal: 14,
-    paddingVertical: 2,
   },
   segmentedBar: {
     backgroundColor: NATURE_THEME.colors.glassSegmentBg,
     borderWidth: 1,
     borderColor: NATURE_THEME.colors.glassSegmentBorder,
     borderRadius: 30,
-    padding: 4,
+    padding: 3,
   },
   switcherScroll: {
     gap: 4,
     alignItems: 'center',
   },
   segmentTab: {
+    minHeight: 40,
+    justifyContent: 'center',
     paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingVertical: 6,
     borderRadius: 24,
     backgroundColor: 'transparent',
   },
@@ -341,16 +361,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     width: '100%',
     paddingHorizontal: 24,
-    marginVertical: 4,
-    gap: 28,
+    gap: 24,
   },
   actionButton: {
     width: 46,
     height: 46,
     borderRadius: 23,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: NATURE_THEME.colors.cardBg,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.09)',
+    borderColor: NATURE_THEME.colors.cardBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -362,68 +381,69 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.24)',
-    shadowColor: '#5EEAD4',
+    borderColor: 'rgba(232, 213, 181, 0.35)',
+    shadowColor: '#8AE3C3',
     shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.28,
+    shadowOpacity: 0.3,
     shadowRadius: 22,
     elevation: 10,
   },
-  cardContainer: {
+  bottomSection: {
     width: '100%',
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
+    gap: 6,
     marginBottom: 2,
   },
   descriptionCard: {
     backgroundColor: NATURE_THEME.colors.cardBg,
     borderWidth: 1,
     borderColor: NATURE_THEME.colors.cardBorder,
-    borderRadius: NATURE_THEME.radius.lg,
-    padding: 13,
+    borderRadius: NATURE_THEME.radius.md,
+    padding: 11,
   },
   cardTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: 6,
+    marginBottom: 4,
   },
   cardTitleWrap: {
     flex: 1,
   },
   cardTechniqueTitle: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '700',
     color: NATURE_THEME.colors.textPrimary,
     letterSpacing: 0.3,
   },
   cardTagline: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '500',
-    marginTop: 2,
+    marginTop: 1,
   },
   badgePill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
     borderRadius: NATURE_THEME.radius.pill,
     borderWidth: 1,
   },
   badgeText: {
-    fontSize: 10.5,
+    fontSize: 10,
     fontWeight: '600',
     letterSpacing: 0.3,
   },
   cardDescriptionText: {
-    fontSize: 11.5,
+    fontSize: 11,
     fontWeight: '400',
     color: NATURE_THEME.colors.textSecondary,
-    lineHeight: 17,
+    lineHeight: 16,
   },
   cycleChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginTop: 8,
-    paddingTop: 6,
+    marginTop: 6,
+    paddingTop: 5,
     borderTopWidth: 1,
     borderTopColor: 'rgba(255, 255, 255, 0.06)',
   },

@@ -9,7 +9,8 @@ import {
   cancelAnimation,
 } from 'react-native-reanimated';
 import { WimHofPhase, RetentionTarget, RoundResult } from '../types/wimHof';
-import { audioPlayer, AMBIENT_NORMAL_VOLUME } from '../utils/audioPlayer';
+import { audioPlayer } from '../utils/audioPlayer';
+import { voiceGuidance } from '../utils/voiceGuidance';
 import { safeHaptic } from '../utils/haptics';
 
 export const TOTAL_BREATHS_PER_ROUND = 30;
@@ -187,8 +188,9 @@ export function useWimHofEngine() {
 
     safeHaptic.phaseChange('inhale', true);
 
-    // Clear bell.mp3 chime + return ambient.mp3 volume back to 0.30
+    // Clear bell.mp3 chime + return ambient.mp3 volume back to calibrated baseline (25%)
     audioPlayer.startRecoveryPhase();
+    voiceGuidance.speakRetentionFinishRecovery();
 
     cancelAnimation(breathScale);
     cancelAnimation(liquidLevel);
@@ -225,8 +227,9 @@ export function useWimHofEngine() {
           clearAllTimers();
           safeHaptic.completed(true);
 
-          // Soft release chime at 0s signaling full exhale and round completion
+          // Soft release chime + finish voice cue at 0s
           audioPlayer.playSoftReleaseChime();
+          voiceGuidance.speakExerciseFinish();
 
           breathScale.set(
             withTiming(1.0, {
@@ -411,6 +414,15 @@ export function useWimHofEngine() {
         audioPlayer.playInhale(INHALE_DURATION_MS / 1000);
         safeHaptic.phaseChange('inhale', true);
 
+        // Key natural Ukrainian voice cues (never spam every breath)
+        if (count === 1) {
+          voiceGuidance.speakExerciseStart();
+        } else if (count === 28) {
+          voiceGuidance.speakBeforeFinalBreaths();
+        } else if (isLastBreath) {
+          voiceGuidance.speakLastBreathAndRetention();
+        }
+
         breathScale.set(
           withTiming(1.65, {
             duration: INHALE_DURATION_MS,
@@ -486,8 +498,8 @@ export function useWimHofEngine() {
       clearAllTimers();
       setRetentionMilestoneText(null);
 
-      // Start looped background ambient.mp3 immediately at calm 0.30 volume
-      audioPlayer.startAmbient(AMBIENT_NORMAL_VOLUME);
+      // Start looped background ambient.mp3 immediately at calibrated 25% volume
+      audioPlayer.startAmbient();
 
       isPlayingRef.current = true;
       setIsPlaying(true);
@@ -525,6 +537,7 @@ export function useWimHofEngine() {
     clearAllTimers();
     audioPlayer.stopActiveBreath();
     audioPlayer.stopAmbient();
+    voiceGuidance.stop();
     safeHaptic.selection(true);
 
     isPlayingRef.current = false;
@@ -585,6 +598,7 @@ export function useWimHofEngine() {
         clearAllTimers();
         audioPlayer.stopActiveBreath();
         audioPlayer.stopAmbient();
+        voiceGuidance.stop();
         isPlayingRef.current = false;
         setIsPlaying(false);
         cancelAnimation(breathScale);
@@ -602,6 +616,7 @@ export function useWimHofEngine() {
     } else if (phaseRef.current === 'recovery') {
       clearAllTimers();
       audioPlayer.playSoftReleaseChime();
+      voiceGuidance.speakExerciseFinish();
       safeHaptic.completed(true);
       if (currentRoundRef.current >= totalRoundsRef.current) {
         audioPlayer.stopAmbient();
@@ -660,11 +675,20 @@ export function useWimHofEngine() {
     });
   }, []);
 
+  const skipToRetention = useCallback(async () => {
+    safeHaptic.selection(true);
+    await audioPlayer.unlockAudio();
+    voiceGuidance.stop();
+    audioPlayer.stopActiveBreath();
+    startRetentionPhase();
+  }, [startRetentionPhase]);
+
   useEffect(() => {
     return () => {
       clearAllTimers();
       audioPlayer.stopActiveBreath();
       audioPlayer.stopAmbient();
+      voiceGuidance.stop();
     };
   }, [clearAllTimers]);
 
@@ -692,6 +716,7 @@ export function useWimHofEngine() {
     setTotalRounds: handleSetTotalRounds,
     handleSelectRetentionTarget,
     stopRetention,
+    skipToRetention,
     advanceToNextRound,
     togglePlayPause,
     resetSession,

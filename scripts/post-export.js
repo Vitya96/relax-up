@@ -60,6 +60,14 @@ if (fs.existsSync(indexPath)) {
     html = html.replace('<head>', '<head>\n    <base href="/relax-up/">');
   }
 
+  // Ensure viewport-fit=cover for Dynamic Island & notch safe areas on iOS
+  if (html.includes('name="viewport"') && !html.includes('viewport-fit=cover')) {
+    html = html.replace(
+      /(<meta\s+name="viewport"\s+content="[^"]*)(")/,
+      '$1, viewport-fit=cover$2'
+    );
+  }
+
   // Inject PWA & iOS Safari full-height viewport fit & overscroll prevention
   const viewportStyles = `
     html, body {
@@ -78,6 +86,9 @@ if (fs.existsSync(indexPath)) {
       height: 100%;
       height: 100dvh;
       flex: 1;
+      box-sizing: border-box;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
     }
   `;
 

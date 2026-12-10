@@ -1,12 +1,14 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { BreathPhase } from '../types/breathing';
 import { audioPlayer, AMBIENT_NORMAL_VOLUME } from '../utils/audioPlayer';
+import { voiceGuidance } from '../utils/voiceGuidance';
 import { safeHaptic } from '../utils/haptics';
 
 export function useSoundEngine() {
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [voiceEnabled, setVoiceEnabled] = useState(true);
   const [ambientEnabled, setAmbientEnabled] = useState(true);
-  const [ambientVolume, setAmbientVolume] = useState(AMBIENT_NORMAL_VOLUME);
+  const [ambientVolume, setAmbientVolume] = useState(AMBIENT_NORMAL_VOLUME); // 0.25 calibrated
 
   const ambientEnabledRef = useRef(ambientEnabled);
 
@@ -20,6 +22,16 @@ export function useSoundEngine() {
     setSoundEnabled((prev) => {
       const next = !prev;
       audioPlayer.setEnabled(next);
+      return next;
+    });
+  }, []);
+
+  const toggleVoice = useCallback(async () => {
+    safeHaptic.toggle(true);
+    await audioPlayer.unlockAudio();
+    setVoiceEnabled((prev) => {
+      const next = !prev;
+      voiceGuidance.setEnabled(next);
       return next;
     });
   }, []);
@@ -66,9 +78,11 @@ export function useSoundEngine() {
 
   return {
     soundEnabled,
+    voiceEnabled,
     ambientEnabled,
     ambientVolume,
     toggleSound,
+    toggleVoice,
     toggleAmbient,
     playPhaseAudio,
     syncAmbientPlayback,

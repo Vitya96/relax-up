@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { voiceGuidance } from './voiceGuidance';
 
 // Static Metro/Expo asset requires for Web & PWA bundling
 const INHALE_ASSET = require('../../assets/audio/inhale.mp3');
@@ -8,8 +9,8 @@ const AMBIENT_ASSET = require('../../assets/audio/ambient.mp3');
 
 export const BREATH_VOLUME = 0.85;
 export const BELL_VOLUME = 0.72;
-export const AMBIENT_NORMAL_VOLUME = 0.30;
-export const AMBIENT_RETENTION_VOLUME = 0.10;
+export const AMBIENT_NORMAL_VOLUME = 0.25;
+export const AMBIENT_RETENTION_VOLUME = 0.08;
 
 function resolveAssetUri(assetModule: unknown): string {
   if (typeof assetModule === 'string') return assetModule;
@@ -33,6 +34,7 @@ class LocalAudioPlayer {
   private enabled = true;
   private isUnlocked = false;
   private isInitializingUnlock = false;
+  private ambientBaseVolume = AMBIENT_NORMAL_VOLUME;
 
   private getAudioContext(): AudioContext | null {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return null;
@@ -99,6 +101,7 @@ class LocalAudioPlayer {
    * to satisfy iOS Safari / Mobile PWA autoplay policies.
    */
   public async unlockAudio(): Promise<void> {
+    voiceGuidance.unlockVoice();
     if (Platform.OS !== 'web' || typeof Audio === 'undefined') return;
 
     try {
@@ -260,9 +263,14 @@ class LocalAudioPlayer {
   /**
    * Start looped ambient.mp3 at normal breathing volume (0.30)
    */
-  public startAmbient(volume: number = AMBIENT_NORMAL_VOLUME): void {
+  public startAmbient(volume?: number): void {
     if (!this.enabled) return;
     this.ensureElements();
+
+    const targetVol =
+      typeof volume === 'number'
+        ? Math.max(0, Math.min(1, volume))
+        : this.ambientBaseVolume;
 
     if (this.ambientFadeTimer) {
       clearInterval(this.ambientFadeTimer);
@@ -273,7 +281,7 @@ class LocalAudioPlayer {
       try {
         this.ambientEl.muted = false;
         this.ambientEl.loop = true;
-        this.ambientEl.volume = Math.max(0, Math.min(1, volume));
+        this.ambientEl.volume = targetVol;
         if (this.ambientEl.paused) {
           const promise = this.ambientEl.play();
           if (promise && typeof promise.catch === 'function') {
@@ -285,7 +293,13 @@ class LocalAudioPlayer {
   }
 
   public setAmbientVolume(volume: number): void {
-    this.fadeAmbientVolume(volume, 250);
+    const clamped = Math.max(0, Math.min(1, volume));
+    this.ambientBaseVolume = clamped;
+    this.fadeAmbientVolume(clamped, 120);
+  }
+
+  public getAmbientVolume(): number {
+    return this.ambientBaseVolume;
   }
 
   public stopAmbient(): void {
@@ -314,13 +328,14 @@ class LocalAudioPlayer {
         if (this.ambientEl.paused) {
           this.ambientEl.muted = false;
           this.ambientEl.loop = true;
-          this.ambientEl.volume = AMBIENT_NORMAL_VOLUME;
+          this.ambientEl.volume = this.ambientBaseVolume;
           const p = this.ambientEl.play();
           if (p && typeof p.catch === 'function') {
             p.catch(() => {});
           }
         }
-        this.fadeAmbientVolume(AMBIENT_RETENTION_VOLUME, 750);
+        const duckTarget = Math.min(this.ambientBaseVolume * 0.36, AMBIENT_RETENTION_VOLUME);
+        this.fadeAmbientVolume(duckTarget, 750);
       } catch {}
     }
   }
@@ -328,7 +343,7 @@ class LocalAudioPlayer {
   /**
    * 4a. Transition into 15-second Recovery Breath:
    * - Play bell.mp3
-   * - Return ambient.mp3 volume smoothly back to 0.30
+   * - Return ambient.mp3 volume smoothly back to calibrated baseline
    */
   public startRecoveryPhase(): void {
     if (!this.enabled) return;
@@ -341,13 +356,13 @@ class LocalAudioPlayer {
         if (this.ambientEl.paused) {
           this.ambientEl.muted = false;
           this.ambientEl.loop = true;
-          this.ambientEl.volume = AMBIENT_RETENTION_VOLUME;
+          this.ambientEl.volume = Math.min(this.ambientBaseVolume * 0.36, AMBIENT_RETENTION_VOLUME);
           const p = this.ambientEl.play();
           if (p && typeof p.catch === 'function') {
             p.catch(() => {});
           }
         }
-        this.fadeAmbientVolume(AMBIENT_NORMAL_VOLUME, 650);
+        this.fadeAmbientVolume(this.ambientBaseVolume, 650);
       } catch {}
     }
   }

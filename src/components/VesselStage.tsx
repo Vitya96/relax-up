@@ -14,8 +14,8 @@ import { NATURE_THEME } from '../constants/theme';
 
 const { height } = Dimensions.get('window');
 
-export const VESSEL_WIDTH = 150;
-export const VESSEL_HEIGHT = Math.min(Math.max(height * 0.32, 224), 280);
+export const VESSEL_WIDTH = 152;
+export const VESSEL_HEIGHT = Math.min(Math.max(height * 0.27, 198), 260);
 export const VESSEL_RADIUS = 48;
 
 interface VesselStageProps {
@@ -157,14 +157,20 @@ export const VesselStage: React.FC<VesselStageProps> = ({
             style={StyleSheet.absoluteFill}
           />
 
-          {/* Radiant Meniscus Surface Crest */}
+          {/* Radiant Champagne-Mint Meniscus Surface Crest */}
           <Animated.View style={[styles.meniscusCrest, meniscusStyle]}>
-            <View
+            <LinearGradient
+              colors={
+                isRecovery
+                  ? ['#FDE68A', '#E8D5B5']
+                  : ['#E8D5B5', '#8AE3C3', '#5EEAD4']
+              }
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
               style={[
                 styles.meniscusGlowBar,
                 {
-                  backgroundColor: isRecovery ? '#FDE68A' : '#8AE3C3',
-                  shadowColor: isRecovery ? '#FDE68A' : '#5EEAD4',
+                  shadowColor: isRecovery ? '#FDE68A' : '#8AE3C3',
                 },
               ]}
             />

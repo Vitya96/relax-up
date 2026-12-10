@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
   StyleSheet,
   View,
@@ -6,6 +6,7 @@ import {
   Platform,
   TouchableWithoutFeedback,
   TouchableOpacity,
+  useWindowDimensions,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -21,24 +22,38 @@ import { AbstractCanvas } from './src/components/AbstractCanvas';
 import { BreathingStage } from './src/components/BreathingStage';
 import { WimHofStage } from './src/components/WimHofStage';
 import { audioPlayer } from './src/utils/audioPlayer';
+import { voiceGuidance } from './src/utils/voiceGuidance';
 import { safeHaptic } from './src/utils/haptics';
 
 export default function App() {
+  const { width } = useWindowDimensions();
+  const isWideLayout = width >= 460;
+
   const [pattern, setPattern] = useState<BreathingPattern>(DEFAULT_PATTERN);
+  const hasSpokenStandardIntroRef = useRef<boolean>(false);
 
   const {
     soundEnabled,
+    voiceEnabled,
     ambientEnabled,
+    ambientVolume,
     toggleSound,
+    toggleVoice,
     toggleAmbient,
     playPhaseAudio,
     syncAmbientPlayback,
+    updateAmbientVolume,
   } = useSoundEngine();
 
   const handlePhaseChange = useCallback(
     (phase: BreathPhase, duration: number) => {
       safeHaptic.phaseChange(phase, true);
       playPhaseAudio(phase, duration);
+
+      if (phase === 'inhale' && !hasSpokenStandardIntroRef.current) {
+        hasSpokenStandardIntroRef.current = true;
+        voiceGuidance.speakStandardStart();
+      }
     },
     [playPhaseAudio]
   );
@@ -46,6 +61,7 @@ export default function App() {
   const handleSessionComplete = useCallback(() => {
     safeHaptic.completed(true);
     audioPlayer.stopActiveBreath();
+    voiceGuidance.speakExerciseFinish();
     syncAmbientPlayback(false);
   }, [syncAmbientPlayback]);
 
@@ -74,6 +90,8 @@ export default function App() {
   }, [isActive, pattern.id, syncAmbientPlayback]);
 
   const handleResetStandard = useCallback(() => {
+    hasSpokenStandardIntroRef.current = false;
+    voiceGuidance.stop();
     audioPlayer.stopActiveBreath();
     resetSession();
   }, [resetSession]);
@@ -81,13 +99,18 @@ export default function App() {
   const handleToggleStandardPlay = useCallback(async () => {
     await audioPlayer.unlockAudio();
     if (isActive) {
+      voiceGuidance.stop();
       audioPlayer.stopActiveBreath();
+    } else if (cycleCount === 0) {
+      hasSpokenStandardIntroRef.current = false;
     }
     togglePlayPause();
-  }, [isActive, togglePlayPause]);
+  }, [cycleCount, isActive, togglePlayPause]);
 
   const handleSelectTechnique = useCallback(
     (newPattern: BreathingPattern) => {
+      hasSpokenStandardIntroRef.current = false;
+      voiceGuidance.stop();
       audioPlayer.stopActiveBreath();
       audioPlayer.stopRetentionHold();
       setPattern(newPattern);
@@ -129,7 +152,7 @@ export default function App() {
         <View style={styles.root}>
           <StatusBar style="light" />
 
-          {/* Ultra-Deep Cosmic Obsidian / Sapphire Gradient */}
+          {/* Ultra-Deep Meditative Obsidian / Sapphire Backdrop */}
           <LinearGradient
             colors={[
               NATURE_THEME.colors.bgObsidian,
@@ -149,40 +172,78 @@ export default function App() {
           />
 
           <SafeAreaView style={styles.safeArea}>
-            {/* Top Bar: Luminous Pearl Brand & Glass Sound Control */}
+            {/* Top Bar: Centered Max-Width on Desktop, Edge-Safe on Mobile */}
             <View style={styles.topHeader}>
               <View>
                 <Text style={styles.brandTitle}>RELAXUP</Text>
                 <Text style={styles.brandSubtitle}>УСВІДОМЛЕНЕ ДИХАННЯ</Text>
               </View>
 
-              <TouchableOpacity
-                activeOpacity={0.78}
-                onPress={toggleSound}
-                style={[
-                  styles.topBadge,
-                  soundEnabled && styles.topBadgeActive,
-                ]}
-                accessibilityLabel={soundEnabled ? 'Вимкнути звук' : 'Увімкнути звук'}
-              >
-                <Ionicons
-                  name={soundEnabled ? 'volume-high-outline' : 'volume-mute-outline'}
-                  size={15}
-                  color={
-                    soundEnabled
-                      ? NATURE_THEME.colors.champagneGold
-                      : NATURE_THEME.colors.textMuted
-                  }
-                />
-                <Text
+              <View style={styles.topControlsGroup}>
+                {/* Natural Ukrainian Voice Guidance Toggle Badge */}
+                <TouchableOpacity
+                  activeOpacity={0.78}
+                  onPress={toggleVoice}
                   style={[
-                    styles.topBadgeText,
-                    soundEnabled && { color: NATURE_THEME.colors.textPrimary },
+                    styles.topBadge,
+                    voiceEnabled && styles.topBadgeActive,
                   ]}
+                  accessibilityLabel={
+                    voiceEnabled
+                      ? 'Вимкнути голосовий супровід'
+                      : 'Увімкнути голосовий супровід'
+                  }
                 >
-                  {soundEnabled ? 'Звук: Увімк' : 'Звук: Вимк'}
-                </Text>
-              </TouchableOpacity>
+                  <Ionicons
+                    name={voiceEnabled ? 'mic-outline' : 'mic-off-outline'}
+                    size={14}
+                    color={
+                      voiceEnabled
+                        ? NATURE_THEME.colors.auroraMint
+                        : NATURE_THEME.colors.textMuted
+                    }
+                  />
+                  <Text
+                    style={[
+                      styles.topBadgeText,
+                      voiceEnabled && { color: NATURE_THEME.colors.textPrimary },
+                    ]}
+                  >
+                    {isWideLayout ? 'Голосовий супровід: ' : 'Голос: '}
+                    <Text
+                      style={{
+                        color: voiceEnabled
+                          ? NATURE_THEME.colors.auroraMint
+                          : NATURE_THEME.colors.textMuted,
+                        fontWeight: '700',
+                      }}
+                    >
+                      {voiceEnabled ? 'УВІМКНЕНО' : 'ВИМКНЕНО'}
+                    </Text>
+                  </Text>
+                </TouchableOpacity>
+
+                {/* Quick Audio Mute Pill */}
+                <TouchableOpacity
+                  activeOpacity={0.78}
+                  onPress={toggleSound}
+                  style={[
+                    styles.iconPill,
+                    soundEnabled && styles.topBadgeActive,
+                  ]}
+                  accessibilityLabel={soundEnabled ? 'Вимкнути звук' : 'Увімкнути звук'}
+                >
+                  <Ionicons
+                    name={soundEnabled ? 'volume-high-outline' : 'volume-mute-outline'}
+                    size={15}
+                    color={
+                      soundEnabled
+                        ? NATURE_THEME.colors.champagneGold
+                        : NATURE_THEME.colors.textMuted
+                    }
+                  />
+                </TouchableOpacity>
+              </View>
             </View>
 
             {/* Interactive Breathing Stage */}
@@ -190,6 +251,10 @@ export default function App() {
               <WimHofStage
                 currentPattern={pattern}
                 onSelectPattern={handleSelectTechnique}
+                ambientVolume={ambientVolume}
+                soundEnabled={soundEnabled}
+                onChangeAmbientVolume={updateAmbientVolume}
+                onToggleSound={toggleSound}
               />
             ) : (
               <BreathingStage
@@ -205,6 +270,10 @@ export default function App() {
                 glowOpacity={glowOpacity}
                 ambientEnabled={ambientEnabled}
                 onToggleAmbient={toggleAmbient}
+                ambientVolume={ambientVolume}
+                soundEnabled={soundEnabled}
+                onChangeAmbientVolume={updateAmbientVolume}
+                onToggleSound={toggleSound}
               />
             )}
           </SafeAreaView>
@@ -218,54 +287,74 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: NATURE_THEME.colors.bgObsidian,
+    ...(Platform.OS === 'web' ? { height: '100dvh' as any } : {}),
   },
   safeArea: {
     flex: 1,
     justifyContent: 'space-between',
-    paddingBottom: Platform.OS === 'ios' ? 4 : 8,
+    paddingBottom: Platform.OS === 'ios' ? 4 : 6,
   },
   topHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
+    paddingHorizontal: 16,
     paddingTop: 4,
     paddingBottom: 2,
     zIndex: 10,
   },
   brandTitle: {
-    fontSize: 16,
+    fontSize: 15.5,
     fontWeight: '700',
     color: NATURE_THEME.colors.textPrimary,
-    letterSpacing: 3.6,
+    letterSpacing: 3.4,
   },
   brandSubtitle: {
-    fontSize: 8.5,
+    fontSize: 8,
     fontWeight: '600',
     color: NATURE_THEME.colors.champagneGold,
-    letterSpacing: 2,
-    marginTop: 2,
+    letterSpacing: 1.8,
+    marginTop: 1,
     opacity: 0.78,
+  },
+  topControlsGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   topBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    gap: 5,
+    minHeight: 36,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderRadius: NATURE_THEME.radius.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: NATURE_THEME.colors.cardBg,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: NATURE_THEME.colors.cardBorder,
   },
   topBadgeActive: {
-    borderColor: 'rgba(232, 213, 181, 0.3)',
-    backgroundColor: 'rgba(255, 255, 255, 0.07)',
+    borderColor: 'rgba(138, 227, 195, 0.30)',
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
   },
   topBadgeText: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '600',
     color: NATURE_THEME.colors.textSecondary,
     letterSpacing: 0.2,
+  },
+  iconPill: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: NATURE_THEME.colors.cardBg,
+    borderWidth: 1,
+    borderColor: NATURE_THEME.colors.cardBorder,
   },
 });

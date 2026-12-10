@@ -16,6 +16,7 @@ import { NATURE_THEME } from '../constants/theme';
 import { safeHaptic } from '../utils/haptics';
 import {
   useWimHofEngine,
+  isSpeakingPhase,
   TOTAL_BREATHS_PER_ROUND,
   RETENTION_TARGET_OPTIONS,
 } from '../hooks/useWimHofEngine';
@@ -90,7 +91,9 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
     setTotalRounds((prev) => (prev % 5) + 1);
   };
 
-  const isCurrentlyRunning = isPlaying && phase === 'hyperventilation';
+  const speakingActive = isSpeakingPhase(phase);
+  const isCurrentlyRunning =
+    isPlaying && (phase === 'hyperventilation' || speakingActive || phase === 'recovery');
 
   let primaryText = '30';
   let secondaryText: string | undefined;
@@ -104,6 +107,26 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
     phaseLabel = 'ЦИКЛІВ';
     instructionText =
       activeTarget > 0 ? `Затримка ${formatTime(activeTarget)}` : 'Вільний режим';
+  } else if (phase === 'introSpeaking') {
+    primaryText = '';
+    secondaryText = undefined;
+    phaseLabel = 'ПОЧАТОК ПРАКТИКИ';
+    instructionText = 'Слухайте інструкцію...';
+  } else if (phase === 'retentionIntroSpeaking') {
+    primaryText = '';
+    secondaryText = undefined;
+    phaseLabel = 'ПІДГОТОВКА ДО ЗАТРИМКИ';
+    instructionText = 'Слухайте інструкцію...';
+  } else if (phase === 'recoveryIntroSpeaking') {
+    primaryText = '';
+    secondaryText = undefined;
+    phaseLabel = 'ВІДНОВЛЕННЯ';
+    instructionText = 'Слухайте інструкцію...';
+  } else if (phase === 'outroSpeaking') {
+    primaryText = '';
+    secondaryText = undefined;
+    phaseLabel = 'ЗАВЕРШЕННЯ';
+    instructionText = 'Слухайте інструкцію...';
   } else if (phase === 'hyperventilation') {
     primaryText = `${breathCount}`;
     secondaryText = ` / ${TOTAL_BREATHS_PER_ROUND}`;
@@ -219,6 +242,7 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
         <View style={styles.phaseBadge}>
           <Text style={styles.phaseStatusText}>
             {phase === 'idle' && 'Готовий до старту'}
+            {speakingActive && 'Голосовий інструктаж'}
             {phase === 'hyperventilation' &&
               (isPlaying
                 ? `${breathCount} / ${TOTAL_BREATHS_PER_ROUND}`
@@ -281,6 +305,7 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
         accentGlow={accentGlow}
         isRetention={phase === 'retention'}
         isRecovery={phase === 'recovery'}
+        isSpeaking={speakingActive}
         primaryText={primaryText}
         secondaryText={secondaryText}
         phaseLabel={phaseLabel}

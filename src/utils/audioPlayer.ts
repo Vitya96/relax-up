@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import { voiceGuidance } from './voiceGuidance';
+import { voiceGuide } from './voiceGuide';
 
 // Static Metro/Expo asset requires for Web & PWA bundling
 const INHALE_ASSET = require('../../assets/audio/inhale.mp3');
@@ -10,7 +10,8 @@ const AMBIENT_ASSET = require('../../assets/audio/ambient.mp3');
 export const BREATH_VOLUME = 0.85;
 export const BELL_VOLUME = 0.72;
 export const AMBIENT_NORMAL_VOLUME = 0.25;
-export const AMBIENT_RETENTION_VOLUME = 0.08;
+export const AMBIENT_RETENTION_VOLUME = 0.20;
+export const AMBIENT_VOICE_DUCK_VOLUME = 0.10;
 
 function resolveAssetUri(assetModule: unknown): string {
   if (typeof assetModule === 'string') return assetModule;
@@ -101,7 +102,7 @@ class LocalAudioPlayer {
    * to satisfy iOS Safari / Mobile PWA autoplay policies.
    */
   public async unlockAudio(): Promise<void> {
-    voiceGuidance.unlockVoice();
+    void voiceGuide.unlockVoice();
     if (Platform.OS !== 'web' || typeof Audio === 'undefined') return;
 
     try {
@@ -311,10 +312,30 @@ class LocalAudioPlayer {
   }
 
   /**
-   * 2. Transition after Breath #30 into Retention:
+   * Duck ambient down to 10% while a voice instruction is speaking,
+   * then restore to calibrated baseline (or custom level) once finished.
+   */
+  public duckForVoice(isSpeaking: boolean, targetAfterVoice?: number): void {
+    if (!this.enabled || !this.ambientEl || Platform.OS !== 'web') return;
+    if (isSpeaking) {
+      this.fadeAmbientVolume(
+        Math.min(this.ambientBaseVolume, AMBIENT_VOICE_DUCK_VOLUME),
+        300
+      );
+    } else {
+      const restoreVol =
+        typeof targetAfterVoice === 'number'
+          ? targetAfterVoice
+          : this.ambientBaseVolume;
+      this.fadeAmbientVolume(restoreVol, 450);
+    }
+  }
+
+  /**
+   * 2. Transition after Retention Voice Intro finishes:
    * - Stop active breath files
    * - Play bell.mp3
-   * - Smoothly duck ambient.mp3 from 0.30 down to 0.10 whisper
+   * - Lower ambient.mp3 to 20% for focused retention hold
    */
   public startRetentionHold(): void {
     this.stopActiveBreath();
@@ -334,8 +355,8 @@ class LocalAudioPlayer {
             p.catch(() => {});
           }
         }
-        const duckTarget = Math.min(this.ambientBaseVolume * 0.36, AMBIENT_RETENTION_VOLUME);
-        this.fadeAmbientVolume(duckTarget, 750);
+        const retentionVol = Math.min(this.ambientBaseVolume, AMBIENT_RETENTION_VOLUME);
+        this.fadeAmbientVolume(retentionVol, 550);
       } catch {}
     }
   }
@@ -343,7 +364,7 @@ class LocalAudioPlayer {
   /**
    * 4a. Transition into 15-second Recovery Breath:
    * - Play bell.mp3
-   * - Return ambient.mp3 volume smoothly back to calibrated baseline
+   * - Return ambient.mp3 volume smoothly back to calibrated baseline (25%)
    */
   public startRecoveryPhase(): void {
     if (!this.enabled) return;
@@ -356,13 +377,13 @@ class LocalAudioPlayer {
         if (this.ambientEl.paused) {
           this.ambientEl.muted = false;
           this.ambientEl.loop = true;
-          this.ambientEl.volume = Math.min(this.ambientBaseVolume * 0.36, AMBIENT_RETENTION_VOLUME);
+          this.ambientEl.volume = Math.min(this.ambientBaseVolume, AMBIENT_RETENTION_VOLUME);
           const p = this.ambientEl.play();
           if (p && typeof p.catch === 'function') {
             p.catch(() => {});
           }
         }
-        this.fadeAmbientVolume(this.ambientBaseVolume, 650);
+        this.fadeAmbientVolume(this.ambientBaseVolume, 550);
       } catch {}
     }
   }

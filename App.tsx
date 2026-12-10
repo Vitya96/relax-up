@@ -22,7 +22,7 @@ import { AbstractCanvas } from './src/components/AbstractCanvas';
 import { BreathingStage } from './src/components/BreathingStage';
 import { WimHofStage } from './src/components/WimHofStage';
 import { audioPlayer } from './src/utils/audioPlayer';
-import { voiceGuidance } from './src/utils/voiceGuidance';
+import { voiceGuide } from './src/utils/voiceGuide';
 import { safeHaptic } from './src/utils/haptics';
 
 export default function App() {
@@ -52,7 +52,9 @@ export default function App() {
 
       if (phase === 'inhale' && !hasSpokenStandardIntroRef.current) {
         hasSpokenStandardIntroRef.current = true;
-        voiceGuidance.speakStandardStart();
+        voiceGuide.speakQuickCue(
+          'Починаємо практику. Приготуйтесь до спокійного дихання.'
+        );
       }
     },
     [playPhaseAudio]
@@ -61,7 +63,9 @@ export default function App() {
   const handleSessionComplete = useCallback(() => {
     safeHaptic.completed(true);
     audioPlayer.stopActiveBreath();
-    voiceGuidance.speakExerciseFinish();
+    voiceGuide.speakQuickCue(
+      'Плавно видихніть. Вправу завершено, відпочиньте.'
+    );
     syncAmbientPlayback(false);
   }, [syncAmbientPlayback]);
 
@@ -91,7 +95,7 @@ export default function App() {
 
   const handleResetStandard = useCallback(() => {
     hasSpokenStandardIntroRef.current = false;
-    voiceGuidance.stop();
+    voiceGuide.stop();
     audioPlayer.stopActiveBreath();
     resetSession();
   }, [resetSession]);
@@ -99,7 +103,7 @@ export default function App() {
   const handleToggleStandardPlay = useCallback(async () => {
     await audioPlayer.unlockAudio();
     if (isActive) {
-      voiceGuidance.stop();
+      voiceGuide.stop();
       audioPlayer.stopActiveBreath();
     } else if (cycleCount === 0) {
       hasSpokenStandardIntroRef.current = false;
@@ -110,7 +114,7 @@ export default function App() {
   const handleSelectTechnique = useCallback(
     (newPattern: BreathingPattern) => {
       hasSpokenStandardIntroRef.current = false;
-      voiceGuidance.stop();
+      voiceGuide.stop();
       audioPlayer.stopActiveBreath();
       audioPlayer.stopRetentionHold();
       setPattern(newPattern);

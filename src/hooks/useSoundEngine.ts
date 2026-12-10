@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { BreathPhase } from '../types/breathing';
 import { audioPlayer, AMBIENT_NORMAL_VOLUME } from '../utils/audioPlayer';
-import { voiceGuidance } from '../utils/voiceGuidance';
+import { voiceGuide } from '../utils/voiceGuide';
 import { safeHaptic } from '../utils/haptics';
 
 export function useSoundEngine() {
@@ -31,7 +31,7 @@ export function useSoundEngine() {
     await audioPlayer.unlockAudio();
     setVoiceEnabled((prev) => {
       const next = !prev;
-      voiceGuidance.setEnabled(next);
+      voiceGuide.setEnabled(next);
       return next;
     });
   }, []);

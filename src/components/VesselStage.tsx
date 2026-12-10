@@ -6,6 +6,7 @@ import Animated, {
   withRepeat,
   withSequence,
   withTiming,
+  withDelay,
   Easing,
   SharedValue,
 } from 'react-native-reanimated';
@@ -18,6 +19,75 @@ export const VESSEL_WIDTH = 152;
 export const VESSEL_HEIGHT = Math.min(Math.max(height * 0.27, 198), 260);
 export const VESSEL_RADIUS = 48;
 
+interface SpeakingWaveProps {
+  active: boolean;
+}
+
+const SpeakingWaveIndicator: React.FC<SpeakingWaveProps> = ({ active }) => {
+  const b1 = useSharedValue(0.35);
+  const b2 = useSharedValue(0.55);
+  const b3 = useSharedValue(0.85);
+  const b4 = useSharedValue(0.55);
+  const b5 = useSharedValue(0.35);
+
+  useEffect(() => {
+    const animateBar = (sv: SharedValue<number>, min: number, max: number, delayMs: number, dur: number) => {
+      sv.set(
+        withDelay(
+          delayMs,
+          withRepeat(
+            withSequence(
+              withTiming(max, { duration: dur, easing: Easing.inOut(Easing.sin) }),
+              withTiming(min, { duration: dur, easing: Easing.inOut(Easing.sin) })
+            ),
+            -1,
+            true
+          )
+        )
+      );
+    };
+
+    animateBar(b1, 0.3, 0.75, 0, 520);
+    animateBar(b2, 0.4, 0.95, 110, 460);
+    animateBar(b3, 0.5, 1.0, 210, 420);
+    animateBar(b4, 0.4, 0.95, 140, 480);
+    animateBar(b5, 0.3, 0.75, 60, 540);
+  }, [b1, b2, b3, b4, b5]);
+
+  const s1 = useAnimatedStyle(() => ({ height: 8 + b1.value * 24, opacity: active ? 0.9 : 0 }));
+  const s2 = useAnimatedStyle(() => ({ height: 8 + b2.value * 28, opacity: active ? 0.95 : 0 }));
+  const s3 = useAnimatedStyle(() => ({ height: 8 + b3.value * 34, opacity: active ? 1 : 0 }));
+  const s4 = useAnimatedStyle(() => ({ height: 8 + b4.value * 28, opacity: active ? 0.95 : 0 }));
+  const s5 = useAnimatedStyle(() => ({ height: 8 + b5.value * 24, opacity: active ? 0.9 : 0 }));
+
+  if (!active) return null;
+
+  return (
+    <View style={waveStyles.row}>
+      <Animated.View style={[waveStyles.bar, s1, { backgroundColor: '#E8D5B5' }]} />
+      <Animated.View style={[waveStyles.bar, s2, { backgroundColor: '#8AE3C3' }]} />
+      <Animated.View style={[waveStyles.bar, s3, { backgroundColor: '#F7F8FA' }]} />
+      <Animated.View style={[waveStyles.bar, s4, { backgroundColor: '#8AE3C3' }]} />
+      <Animated.View style={[waveStyles.bar, s5, { backgroundColor: '#E8D5B5' }]} />
+    </View>
+  );
+};
+
+const waveStyles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    height: 44,
+    marginBottom: 8,
+  },
+  bar: {
+    width: 4,
+    borderRadius: 3,
+  },
+});
+
 interface VesselStageProps {
   liquidLevel: SharedValue<number>;
   glowOpacity: SharedValue<number>;
@@ -26,6 +96,7 @@ interface VesselStageProps {
   accentGlow: string;
   isRetention?: boolean;
   isRecovery?: boolean;
+  isSpeaking?: boolean;
   primaryText: string;
   secondaryText?: string;
   phaseLabel: string;
@@ -41,6 +112,7 @@ export const VesselStage: React.FC<VesselStageProps> = ({
   accentGlow,
   isRetention = false,
   isRecovery = false,
+  isSpeaking = false,
   primaryText,
   secondaryText,
   phaseLabel,
@@ -105,14 +177,13 @@ export const VesselStage: React.FC<VesselStageProps> = ({
 
   const retentionCoreStyle = useAnimatedStyle(() => ({
     transform: [{ scale: corePulseScale.value }],
-    opacity: isRetention ? corePulseOpacity.value : 0,
+    opacity: isRetention || isSpeaking ? corePulseOpacity.value : 0,
   }));
 
   const animatedCounterStyle = useAnimatedStyle(() => ({
     transform: [{ scale: counterScale ? counterScale.value : 1 }],
   }));
 
-  // Deep glowing cyan-teal (#134E4A) at bottom to radiant emerald/champagne at meniscus
   const resolvedLiquidColors: [string, string, string] =
     liquidColors ||
     (isRecovery
@@ -127,8 +198,12 @@ export const VesselStage: React.FC<VesselStageProps> = ({
           styles.outerGlow,
           auraStyle,
           {
-            backgroundColor: isRecovery ? 'rgba(232, 213, 181, 0.25)' : accentGlow,
-            shadowColor: isRecovery ? '#E8D5B5' : accentColor,
+            backgroundColor: isRecovery
+              ? 'rgba(232, 213, 181, 0.25)'
+              : isSpeaking
+              ? 'rgba(232, 213, 181, 0.22)'
+              : accentGlow,
+            shadowColor: isRecovery || isSpeaking ? '#E8D5B5' : accentColor,
           },
           Platform.OS === 'web' ? ({ filter: 'blur(26px)' } as any) : null,
         ]}
@@ -177,7 +252,7 @@ export const VesselStage: React.FC<VesselStageProps> = ({
           </Animated.View>
         </Animated.View>
 
-        {/* Retention Pulsing Champagne / Aurora Core */}
+        {/* Retention / Voice Instruction Pulsing Core */}
         <Animated.View
           style={[
             styles.retentionCore,
@@ -195,21 +270,25 @@ export const VesselStage: React.FC<VesselStageProps> = ({
         <View style={styles.glassHighlight} pointerEvents="none" />
         <View style={styles.glassRightEdge} pointerEvents="none" />
 
-        {/* Sleek Centered Typography Directly Inside Glass */}
+        {/* Sleek Centered Typography & Voice Wave Inside Glass */}
         <View style={styles.hudContent} pointerEvents="none">
-          <Animated.View style={animatedCounterStyle}>
-            <Text
-              style={[
-                styles.primaryValue,
-                isRetention && styles.retentionTimerGlow,
-              ]}
-            >
-              {primaryText}
-              {secondaryText ? (
-                <Text style={styles.secondaryValue}>{secondaryText}</Text>
-              ) : null}
-            </Text>
-          </Animated.View>
+          {isSpeaking ? (
+            <SpeakingWaveIndicator active={isSpeaking} />
+          ) : (
+            <Animated.View style={animatedCounterStyle}>
+              <Text
+                style={[
+                  styles.primaryValue,
+                  isRetention && styles.retentionTimerGlow,
+                ]}
+              >
+                {primaryText}
+                {secondaryText ? (
+                  <Text style={styles.secondaryValue}>{secondaryText}</Text>
+                ) : null}
+              </Text>
+            </Animated.View>
+          )}
 
           <Text
             style={[
@@ -217,7 +296,7 @@ export const VesselStage: React.FC<VesselStageProps> = ({
               {
                 color: isRecovery
                   ? '#FDE68A'
-                  : isRetention
+                  : isRetention || isSpeaking
                   ? NATURE_THEME.colors.champagneGold
                   : 'rgba(255, 255, 255, 0.65)',
               },

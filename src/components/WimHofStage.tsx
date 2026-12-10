@@ -67,7 +67,8 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
     counterScale,
     setTotalRounds,
     handleSelectRetentionTarget,
-    stopRetention,
+    handleSkipRetention,
+    restartCurrentRound,
     skipToRetention,
     advanceToNextRound,
     togglePlayPause,
@@ -315,44 +316,54 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
       {/* 5. Master Play/Pause (72x72px) flanked by Reset & Skip-to-Retention */}
       <View style={styles.actionContainer}>
         {phase === 'retention' ? (
-          <View style={styles.controlsRow}>
-            <TouchableOpacity
-              activeOpacity={0.75}
-              onPress={resetSession}
-              style={styles.flankButton}
-              accessibilityLabel="Скинути сесію"
-            >
-              <Ionicons
-                name="refresh-outline"
-                size={20}
-                color={NATURE_THEME.colors.textSecondary}
-              />
-            </TouchableOpacity>
-
+          <View style={styles.retentionControlsColumn}>
             <TouchableOpacity
               activeOpacity={0.82}
-              onPress={stopRetention}
+              onPress={handleSkipRetention}
+              accessibilityRole="button"
+              accessibilityLabel="Вдихнути зараз"
               style={[
-                styles.jewelPillButton,
+                styles.skipRetentionButton,
                 Platform.OS === 'web'
                   ? ({
-                      boxShadow: '0 0 32px rgba(232, 213, 181, 0.24)',
-                      backdropFilter: 'blur(16px)',
+                      boxShadow: '0 0 36px rgba(232, 213, 181, 0.30)',
+                      backdropFilter: 'blur(18px)',
                     } as any)
                   : null,
               ]}
             >
               <LinearGradient
-                colors={['rgba(232, 213, 181, 0.22)', 'rgba(19, 78, 74, 0.48)']}
+                colors={[
+                  'rgba(232, 213, 181, 0.28)',
+                  'rgba(19, 78, 74, 0.62)',
+                ]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
-                style={styles.jewelPillGradient}
+                style={styles.skipRetentionGradient}
               >
-                <Text style={styles.jewelPillText}>Вдихнути зараз</Text>
+                <Ionicons
+                  name="play-skip-forward"
+                  size={18}
+                  color={NATURE_THEME.colors.champagneGold}
+                />
+                <Text style={styles.skipRetentionText}>Вдихнути зараз</Text>
               </LinearGradient>
             </TouchableOpacity>
 
-            <View style={styles.flankSpacer} />
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={() => void restartCurrentRound()}
+              accessibilityRole="button"
+              accessibilityLabel="Почати раунд заново"
+              style={styles.restartRoundButton}
+            >
+              <Ionicons
+                name="refresh-outline"
+                size={15}
+                color={NATURE_THEME.colors.textSecondary}
+              />
+              <Text style={styles.restartRoundText}>Почати раунд заново</Text>
+            </TouchableOpacity>
           </View>
         ) : phase === 'roundSummary' ? (
           <View style={styles.controlsRow}>
@@ -736,6 +747,60 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#F7F8FA',
     letterSpacing: 0.5,
+  },
+  retentionControlsColumn: {
+    width: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    paddingHorizontal: 20,
+  },
+  skipRetentionButton: {
+    minWidth: 236,
+    minHeight: 54,
+    borderRadius: NATURE_THEME.radius.pill,
+    overflow: 'hidden',
+    borderWidth: 1.5,
+    borderColor: 'rgba(232, 213, 181, 0.62)',
+    shadowColor: '#E8D5B5',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.32,
+    shadowRadius: 18,
+    elevation: 10,
+  },
+  skipRetentionGradient: {
+    flex: 1,
+    minHeight: 54,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 9,
+    paddingHorizontal: 26,
+  },
+  skipRetentionText: {
+    fontSize: 15.5,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    letterSpacing: 0.5,
+  },
+  restartRoundButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    minHeight: 36,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: NATURE_THEME.radius.pill,
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.12)',
+  },
+  restartRoundText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: NATURE_THEME.colors.textSecondary,
+    letterSpacing: 0.2,
   },
   bottomSection: {
     width: '100%',

@@ -288,9 +288,13 @@ export function useWimHofEngine() {
     starlightRotation,
   ]);
 
-  // Step 3: Retention Finish -> Play Recovery Voice Intro -> Start 15s Countdown
+  // Step 3: Retention Finish (or early skip) -> Play Recovery Voice Intro -> Start 15s Countdown
   const enterRecoveryWithVoiceIntro = useCallback(async () => {
+    if (phaseRef.current !== 'retention') {
+      return;
+    }
     clearAllTimers();
+    voiceGuide.stopOverlay();
     setRetentionMilestoneText(null);
 
     const finalElapsed = retentionElapsedRef.current;
@@ -323,11 +327,14 @@ export function useWimHofEngine() {
     enterRecoveryWithVoiceIntroRef.current = enterRecoveryWithVoiceIntro;
   }, [enterRecoveryWithVoiceIntro]);
 
-  // "Вдихнути зараз" button action
-  const stopRetention = useCallback(() => {
+  // "Вдихнути зараз" early retention skip action
+  const handleSkipRetention = useCallback(() => {
+    if (phaseRef.current !== 'retention') return;
     safeHaptic.selection(true);
+    clearAllTimers();
+    voiceGuide.stopOverlay();
     void enterRecoveryWithVoiceIntro();
-  }, [enterRecoveryWithVoiceIntro]);
+  }, [clearAllTimers, enterRecoveryWithVoiceIntro]);
 
   // Active Retention Phase (runs strictly AFTER retention voice intro finishes)
   const startRetentionPhase = useCallback(() => {
@@ -654,6 +661,24 @@ export function useWimHofEngine() {
     startHyperventilation(1, 'inhale');
   }, [clearAllTimers, startHyperventilation]);
 
+  // Restart current round directly at Breath 1 / 30 (aborts active retention/phase cleanly)
+  const restartCurrentRound = useCallback(async () => {
+    clearAllTimers();
+    voiceGuide.stop();
+    audioPlayer.stopActiveBreath();
+    safeHaptic.selection(true);
+    await audioPlayer.unlockAudio();
+
+    setRetentionMilestoneText(null);
+    retentionElapsedRef.current = 0;
+    setRetentionElapsedSeconds(0);
+    const currentTarget = activeTargetRef.current;
+    setRetentionSecondsLeft(currentTarget > 0 ? currentTarget : 0);
+    setRecoverySecondsLeft(RECOVERY_DURATION_S);
+
+    startHyperventilation(1, 'inhale');
+  }, [clearAllTimers, startHyperventilation]);
+
   useEffect(() => {
     advanceToNextRoundRef.current = advanceToNextRound;
   }, [advanceToNextRound]);
@@ -764,7 +789,7 @@ export function useWimHofEngine() {
         startHyperventilation(breathCountRef.current, breathSubPhaseRef.current);
       }
     } else if (phaseRef.current === 'retention') {
-      stopRetention();
+      handleSkipRetention();
     } else if (phaseRef.current === 'recovery') {
       void enterOutroAndComplete();
     } else if (phaseRef.current === 'roundSummary') {
@@ -779,6 +804,7 @@ export function useWimHofEngine() {
     clearAllTimers,
     enterOutroAndComplete,
     glowOpacity,
+    handleSkipRetention,
     liquidLevel,
     phaseProgress,
     resetSession,
@@ -786,7 +812,6 @@ export function useWimHofEngine() {
     startRecoveryPhase,
     startRetentionPhase,
     startRoundWithVoiceIntro,
-    stopRetention,
   ]);
 
   const handleSelectRetentionTarget = useCallback((target: RetentionTarget) => {
@@ -851,7 +876,9 @@ export function useWimHofEngine() {
     counterScale,
     setTotalRounds: handleSetTotalRounds,
     handleSelectRetentionTarget,
-    stopRetention,
+    handleSkipRetention,
+    stopRetention: handleSkipRetention,
+    restartCurrentRound,
     skipToRetention,
     advanceToNextRound,
     togglePlayPause,

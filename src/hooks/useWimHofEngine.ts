@@ -9,7 +9,7 @@ import {
   cancelAnimation,
 } from 'react-native-reanimated';
 import { WimHofPhase, RetentionTarget, RoundResult } from '../types/wimHof';
-import { audioPlayer } from '../utils/audioPlayer';
+import { audioPlayer, AMBIENT_VOICE_DUCK_VOLUME } from '../utils/audioPlayer';
 import { voiceGuide } from '../utils/voiceGuide';
 import { safeHaptic } from '../utils/haptics';
 
@@ -602,9 +602,12 @@ export function useWimHofEngine() {
     liquidLevel.set(withTiming(0.0, { duration: 250 }));
     glowOpacity.set(withTiming(0.45, { duration: 300 }));
 
-    // Quietly start ambient & duck to 10% while voice speaks
-    audioPlayer.startAmbient();
-    audioPlayer.duckForVoice(true);
+    // Start ambient quietly at 10% while start voice cue speaks
+    if (voiceGuide.isEnabled()) {
+      audioPlayer.startAmbient(AMBIENT_VOICE_DUCK_VOLUME);
+    } else {
+      audioPlayer.startAmbient();
+    }
 
     const cueResult = await voiceGuide.playSequentialCue('start');
     if (cueResult.cancelled || phaseRef.current !== 'introSpeaking') {

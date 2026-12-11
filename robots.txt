@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://vitya96.github.io/relax-up/sitemap.xml

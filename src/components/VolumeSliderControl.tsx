@@ -8,7 +8,7 @@ import {
   LayoutChangeEvent,
   GestureResponderEvent,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { VolumeIcon } from './AppIcons';
 import { NATURE_THEME } from '../constants/theme';
 
 interface VolumeSliderControlProps {
@@ -58,9 +58,10 @@ export const VolumeSliderControl: React.FC<VolumeSliderControlProps> = ({
         style={styles.muteBtn}
         accessibilityLabel={soundEnabled ? 'Вимкнути фоновий звук' : 'Увімкнути фоновий звук'}
       >
-        <Ionicons
-          name={soundEnabled && volume > 0 ? 'volume-medium-outline' : 'volume-mute-outline'}
+        <VolumeIcon
           size={17}
+          strokeWidth={2}
+          enabled={soundEnabled && volume > 0}
           color={
             soundEnabled && volume > 0
               ? NATURE_THEME.colors.auroraMint

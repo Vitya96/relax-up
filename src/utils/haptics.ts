@@ -2,9 +2,17 @@ import * as Haptics from 'expo-haptics';
 import { Platform } from 'react-native';
 import { BreathPhase } from '../types/breathing';
 
+let globalHapticsEnabled = true;
+
 export const safeHaptic = {
+  setEnabled: (enabled: boolean) => {
+    globalHapticsEnabled = enabled;
+  },
+
+  isEnabled: () => globalHapticsEnabled,
+
   phaseChange: async (phase: BreathPhase, enabled: boolean = true) => {
-    if (!enabled || Platform.OS === 'web') return;
+    if (!globalHapticsEnabled || !enabled || Platform.OS === 'web') return;
     try {
       if (phase === 'inhale') {
         await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -19,7 +27,7 @@ export const safeHaptic = {
   },
 
   selection: async (enabled: boolean = true) => {
-    if (!enabled || Platform.OS === 'web') return;
+    if (!globalHapticsEnabled || !enabled || Platform.OS === 'web') return;
     try {
       await Haptics.selectionAsync();
     } catch {
@@ -28,7 +36,7 @@ export const safeHaptic = {
   },
 
   toggle: async (enabled: boolean = true) => {
-    if (!enabled || Platform.OS === 'web') return;
+    if (!globalHapticsEnabled || !enabled || Platform.OS === 'web') return;
     try {
       await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     } catch {
@@ -37,7 +45,7 @@ export const safeHaptic = {
   },
 
   completed: async (enabled: boolean = true) => {
-    if (!enabled || Platform.OS === 'web') return;
+    if (!globalHapticsEnabled || !enabled || Platform.OS === 'web') return;
     try {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch {

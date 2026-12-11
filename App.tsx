@@ -11,7 +11,7 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
+import { MicIcon, HapticPulseIcon } from './src/components/AppIcons';
 
 import { DEFAULT_PATTERN } from './src/constants/patterns';
 import { BreathingPattern, BreathPhase } from './src/types/breathing';
@@ -30,6 +30,7 @@ export default function App() {
   const isWideLayout = width >= 460;
 
   const [pattern, setPattern] = useState<BreathingPattern>(DEFAULT_PATTERN);
+  const [hapticsEnabled, setHapticsEnabled] = useState<boolean>(true);
   const hasSpokenStandardIntroRef = useRef<boolean>(false);
 
   const {
@@ -44,6 +45,15 @@ export default function App() {
     syncAmbientPlayback,
     updateAmbientVolume,
   } = useSoundEngine();
+
+  const toggleHaptics = useCallback(() => {
+    const next = !hapticsEnabled;
+    setHapticsEnabled(next);
+    safeHaptic.setEnabled(next);
+    if (next) {
+      void safeHaptic.toggle(true);
+    }
+  }, [hapticsEnabled]);
 
   const handlePhaseChange = useCallback(
     (phase: BreathPhase, duration: number) => {
@@ -198,9 +208,10 @@ export default function App() {
                       : 'Увімкнути голосовий супровід'
                   }
                 >
-                  <Ionicons
-                    name={voiceEnabled ? 'mic-outline' : 'mic-off-outline'}
+                  <MicIcon
                     size={14}
+                    strokeWidth={2}
+                    enabled={voiceEnabled}
                     color={
                       voiceEnabled
                         ? NATURE_THEME.colors.auroraMint
@@ -227,22 +238,30 @@ export default function App() {
                   </Text>
                 </TouchableOpacity>
 
-                {/* Quick Audio Mute Pill */}
+                {/* Haptic Pulse Toggle Pill */}
                 <TouchableOpacity
                   activeOpacity={0.78}
-                  onPress={toggleSound}
+                  onPress={toggleHaptics}
                   style={[
                     styles.iconPill,
-                    soundEnabled && styles.topBadgeActive,
+                    hapticsEnabled && styles.hapticPillActive,
+                    hapticsEnabled && Platform.OS === 'web'
+                      ? ({
+                          boxShadow: '0 0 16px rgba(138, 227, 195, 0.28)',
+                        } as any)
+                      : null,
                   ]}
-                  accessibilityLabel={soundEnabled ? 'Вимкнути звук' : 'Увімкнути звук'}
+                  accessibilityLabel={
+                    hapticsEnabled ? 'Вимкнути вібровідгук' : 'Увімкнути вібровідгук'
+                  }
                 >
-                  <Ionicons
-                    name={soundEnabled ? 'volume-high-outline' : 'volume-mute-outline'}
-                    size={15}
+                  <HapticPulseIcon
+                    size={16}
+                    strokeWidth={2}
+                    enabled={hapticsEnabled}
                     color={
-                      soundEnabled
-                        ? NATURE_THEME.colors.champagneGold
+                      hapticsEnabled
+                        ? NATURE_THEME.colors.auroraMint
                         : NATURE_THEME.colors.textMuted
                     }
                   />
@@ -360,5 +379,9 @@ const styles = StyleSheet.create({
     backgroundColor: NATURE_THEME.colors.cardBg,
     borderWidth: 1,
     borderColor: NATURE_THEME.colors.cardBorder,
+  },
+  hapticPillActive: {
+    borderColor: 'rgba(138, 227, 195, 0.42)',
+    backgroundColor: 'rgba(138, 227, 195, 0.10)',
   },
 });

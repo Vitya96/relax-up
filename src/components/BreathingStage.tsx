@@ -10,7 +10,7 @@ import {
 import { SharedValue } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Polygon, Line } from 'react-native-svg';
-import { Ionicons } from '@expo/vector-icons';
+import { RestartCircleIcon, LeafIcon, SparklesIcon } from './AppIcons';
 import { BreathingPattern, PhaseConfig } from '../types/breathing';
 import { BREATHING_PATTERNS } from '../constants/patterns';
 import { NATURE_THEME } from '../constants/theme';
@@ -151,9 +151,9 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
           style={styles.actionButton}
           accessibilityLabel="Скинути таймер"
         >
-          <Ionicons
-            name="refresh-outline"
-            size={20}
+          <RestartCircleIcon
+            size={18}
+            strokeWidth={2}
             color={NATURE_THEME.colors.textSecondary}
           />
         </TouchableOpacity>
@@ -234,9 +234,9 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
           ]}
           accessibilityLabel="Перемкнути фоновий звук"
         >
-          <Ionicons
-            name={ambientEnabled ? 'leaf' : 'leaf-outline'}
-            size={19}
+          <LeafIcon
+            size={18}
+            strokeWidth={2}
             color={
               ambientEnabled
                 ? NATURE_THEME.colors.auroraMint
@@ -294,7 +294,7 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
 
           {isActive && (
             <View style={styles.cycleChip}>
-              <Ionicons name="sparkles" size={12} color={accent} />
+              <SparklesIcon size={12} strokeWidth={2} color={accent} />
               <Text style={styles.cycleText}>
                 Завершено циклів:{' '}
                 <Text style={{ color: NATURE_THEME.colors.champagneGold, fontWeight: '700' }}>
@@ -332,6 +332,8 @@ const styles = StyleSheet.create({
   },
   switcherScroll: {
     gap: 4,
+    paddingLeft: 2,
+    paddingRight: 24,
     alignItems: 'center',
   },
   segmentTab: {

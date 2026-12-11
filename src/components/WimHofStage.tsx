@@ -9,7 +9,14 @@ import {
 } from 'react-native';
 import Svg, { Polygon, Line } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
+import {
+  WindWaveIcon,
+  RestartCircleIcon,
+  SkipForwardIcon,
+  LayersIcon,
+  ChevronRightIcon,
+  SparklesIcon,
+} from './AppIcons';
 import { BreathingPattern } from '../types/breathing';
 import { BREATHING_PATTERNS } from '../constants/patterns';
 import { NATURE_THEME } from '../constants/theme';
@@ -223,18 +230,18 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
           onPress={cycleTotalRounds}
           style={styles.roundChip}
         >
-          <Ionicons
-            name="layers-outline"
+          <LayersIcon
             size={13}
+            strokeWidth={2}
             color={NATURE_THEME.colors.champagneGold}
           />
           <Text style={styles.roundChipText}>
             Раунд {currentRound} з {totalRounds}
           </Text>
           {phase === 'idle' && (
-            <Ionicons
-              name="chevron-forward"
+            <ChevronRightIcon
               size={11}
+              strokeWidth={2}
               color={NATURE_THEME.colors.textMuted}
             />
           )}
@@ -326,28 +333,15 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
                 styles.skipRetentionButton,
                 Platform.OS === 'web'
                   ? ({
-                      boxShadow: '0 0 36px rgba(232, 213, 181, 0.30)',
+                      boxShadow: '0 0 28px rgba(138, 227, 195, 0.24)',
                       backdropFilter: 'blur(18px)',
+                      WebkitBackdropFilter: 'blur(18px)',
                     } as any)
                   : null,
               ]}
             >
-              <LinearGradient
-                colors={[
-                  'rgba(232, 213, 181, 0.28)',
-                  'rgba(19, 78, 74, 0.62)',
-                ]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.skipRetentionGradient}
-              >
-                <Ionicons
-                  name="play-skip-forward"
-                  size={18}
-                  color={NATURE_THEME.colors.champagneGold}
-                />
-                <Text style={styles.skipRetentionText}>Вдихнути зараз</Text>
-              </LinearGradient>
+              <WindWaveIcon size={18} strokeWidth={2} color="#8AE3C3" />
+              <Text style={styles.skipRetentionText}>Вдихнути зараз</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -357,10 +351,10 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
               accessibilityLabel="Почати раунд заново"
               style={styles.restartRoundButton}
             >
-              <Ionicons
-                name="refresh-outline"
-                size={15}
-                color={NATURE_THEME.colors.textSecondary}
+              <RestartCircleIcon
+                size={18}
+                strokeWidth={2}
+                color="rgba(255, 255, 255, 0.7)"
               />
               <Text style={styles.restartRoundText}>Почати раунд заново</Text>
             </TouchableOpacity>
@@ -373,9 +367,9 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
               style={styles.flankButton}
               accessibilityLabel="Скинути сесію"
             >
-              <Ionicons
-                name="refresh-outline"
-                size={20}
+              <RestartCircleIcon
+                size={18}
+                strokeWidth={2}
                 color={NATURE_THEME.colors.textSecondary}
               />
             </TouchableOpacity>
@@ -416,9 +410,9 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
               style={styles.flankButton}
               accessibilityLabel="Скинути сесію"
             >
-              <Ionicons
-                name="refresh-outline"
-                size={20}
+              <RestartCircleIcon
+                size={18}
+                strokeWidth={2}
                 color={NATURE_THEME.colors.textSecondary}
               />
             </TouchableOpacity>
@@ -492,9 +486,9 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
               style={styles.flankButton}
               accessibilityLabel="Перейти до затримки"
             >
-              <Ionicons
-                name="play-skip-forward-outline"
-                size={19}
+              <SkipForwardIcon
+                size={18}
+                strokeWidth={2}
                 color={NATURE_THEME.colors.champagneGold}
               />
             </TouchableOpacity>
@@ -523,12 +517,13 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
           ]}
         >
           <View style={styles.amberAlertPill}>
-            <Ionicons
-              name="sparkles-outline"
-              size={13}
-              color={NATURE_THEME.colors.softAmber}
-              style={{ marginRight: 7 }}
-            />
+            <View style={{ marginRight: 7 }}>
+              <SparklesIcon
+                size={13}
+                strokeWidth={2}
+                color={NATURE_THEME.colors.softAmber}
+              />
+            </View>
             <Text style={styles.amberAlertText}>
               Практикуйте сидячи або лежачи. Ніколи не затримуйте дихання у воді чи за кермом.
             </Text>
@@ -583,6 +578,8 @@ const styles = StyleSheet.create({
   },
   switcherScroll: {
     gap: 4,
+    paddingLeft: 2,
+    paddingRight: 24,
     alignItems: 'center',
   },
   segmentTab: {
@@ -752,46 +749,41 @@ const styles = StyleSheet.create({
     width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
+    gap: 12,
     paddingHorizontal: 20,
   },
   skipRetentionButton: {
     minWidth: 236,
-    minHeight: 54,
-    borderRadius: NATURE_THEME.radius.pill,
-    overflow: 'hidden',
-    borderWidth: 1.5,
-    borderColor: 'rgba(232, 213, 181, 0.62)',
-    shadowColor: '#E8D5B5',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.32,
-    shadowRadius: 18,
-    elevation: 10,
-  },
-  skipRetentionGradient: {
-    flex: 1,
-    minHeight: 54,
+    minHeight: 52,
+    borderRadius: 999,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 9,
+    gap: 10,
     paddingHorizontal: 26,
+    backgroundColor: 'rgba(138, 227, 195, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(138, 227, 195, 0.45)',
+    shadowColor: '#8AE3C3',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.26,
+    shadowRadius: 16,
+    elevation: 8,
   },
   skipRetentionText: {
     fontSize: 15.5,
     fontWeight: '700',
     color: '#FFFFFF',
-    letterSpacing: 0.5,
+    letterSpacing: 0.4,
   },
   restartRoundButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    minHeight: 36,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: NATURE_THEME.radius.pill,
+    gap: 8,
+    height: 40,
+    paddingHorizontal: 16,
+    borderRadius: 999,
     backgroundColor: 'rgba(255, 255, 255, 0.04)',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.12)',
@@ -799,7 +791,7 @@ const styles = StyleSheet.create({
   restartRoundText: {
     fontSize: 12.5,
     fontWeight: '600',
-    color: NATURE_THEME.colors.textSecondary,
+    color: 'rgba(255, 255, 255, 0.78)',
     letterSpacing: 0.2,
   },
   bottomSection: {

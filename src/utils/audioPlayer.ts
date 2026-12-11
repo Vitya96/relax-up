@@ -10,8 +10,8 @@ const AMBIENT_ASSET = require('../../assets/audio/ambient.mp3');
 export const BREATH_VOLUME = 0.85;
 export const BELL_VOLUME = 0.72;
 export const AMBIENT_NORMAL_VOLUME = 0.25;
-export const AMBIENT_RETENTION_VOLUME = 0.20;
-export const AMBIENT_VOICE_DUCK_VOLUME = 0.10;
+export const AMBIENT_RETENTION_VOLUME = 0.25;
+export const AMBIENT_VOICE_DUCK_VOLUME = 0.05;
 
 function resolveAssetUri(assetModule: unknown): string {
   if (typeof assetModule === 'string') return assetModule;
@@ -35,7 +35,21 @@ class LocalAudioPlayer {
   private enabled = true;
   private isUnlocked = false;
   private isInitializingUnlock = false;
+  private isVoiceSpeakingLock = false;
   private ambientBaseVolume = AMBIENT_NORMAL_VOLUME;
+  private activeChimeNodes: { osc: OscillatorNode; gain: GainNode }[] = [];
+
+  constructor() {
+    voiceGuide.setSpeakingListener((speaking, duckDurationMs) => {
+      this.isVoiceSpeakingLock = speaking;
+      if (speaking) {
+        this.stopAllChimesAndBell();
+        this.duckForVoice(true, duckDurationMs ?? 120);
+      } else {
+        this.duckForVoice(false, 450);
+      }
+    });
+  }
 
   private getAudioContext(): AudioContext | null {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return null;
@@ -193,33 +207,57 @@ class LocalAudioPlayer {
   }
 
   /**
-   * 1a. Trigger inhale.mp3 balanced at volume = 0.85
+   * Immediately cancel transition bell and any active Web Audio singing-bowl/tick oscillators
+   * so voice prompts always play completely in isolation.
+   */
+  public stopAllChimesAndBell(): void {
+    this.stopElement(this.bellEl);
+    for (const node of this.activeChimeNodes) {
+      try {
+        node.osc.onended = null;
+        node.osc.stop();
+        node.osc.disconnect();
+        node.gain.disconnect();
+      } catch {}
+    }
+    this.activeChimeNodes = [];
+  }
+
+  public getIsVoiceSpeaking(): boolean {
+    return this.isVoiceSpeakingLock || voiceGuide.isVoiceSpeaking;
+  }
+
+  /**
+   * 1a. Trigger inhale.mp3 balanced at volume = 0.85 (ducks softly if voice cue speaks)
    */
   public playInhale(_durationSeconds?: number): void {
     this.ensureElements();
     this.stopElement(this.exhaleEl);
-    this.playOneShot(this.inhaleEl, BREATH_VOLUME);
+    const breathVol = this.getIsVoiceSpeaking() ? 0.28 : BREATH_VOLUME;
+    this.playOneShot(this.inhaleEl, breathVol);
   }
 
   /**
-   * 1b. Trigger exhale.mp3 balanced at volume = 0.85
+   * 1b. Trigger exhale.mp3 balanced at volume = 0.85 (ducks softly if voice cue speaks)
    */
   public playExhale(_durationSeconds?: number): void {
     this.ensureElements();
     this.stopElement(this.inhaleEl);
-    this.playOneShot(this.exhaleEl, BREATH_VOLUME);
+    const breathVol = this.getIsVoiceSpeaking() ? 0.28 : BREATH_VOLUME;
+    this.playOneShot(this.exhaleEl, breathVol);
   }
 
   /**
-   * Trigger bell.mp3 chime
+   * Trigger bell.mp3 chime (suppressed while global voice speaking lock is held)
    */
   public playBell(): void {
+    if (!this.enabled || this.getIsVoiceSpeaking()) return;
     this.ensureElements();
     this.playOneShot(this.bellEl, BELL_VOLUME);
   }
 
   /**
-   * Smoothly interpolate ambient.mp3 volume (e.g. 0.30 <-> 0.10)
+   * Smoothly interpolate ambient.mp3 volume (e.g. 0.25 <-> 0.05) over exact durationMs
    */
   public fadeAmbientVolume(targetVolume: number, durationMs: number = 700): void {
     if (this.ambientFadeTimer) {
@@ -239,8 +277,8 @@ class LocalAudioPlayer {
       return;
     }
 
-    const steps = 20;
-    const stepMs = Math.max(16, Math.round(durationMs / steps));
+    const steps = Math.max(1, Math.round(durationMs / 16));
+    const stepMs = Math.max(12, Math.round(durationMs / steps));
     let currentStep = 0;
 
     this.ambientFadeTimer = setInterval(() => {
@@ -262,16 +300,19 @@ class LocalAudioPlayer {
   }
 
   /**
-   * Start looped ambient.mp3 at normal breathing volume (0.30)
+   * Start looped ambient.mp3 at normal breathing volume (0.25), or 0.05 if voice lock is active
    */
   public startAmbient(volume?: number): void {
     if (!this.enabled) return;
     this.ensureElements();
 
-    const targetVol =
+    const requestedVol =
       typeof volume === 'number'
         ? Math.max(0, Math.min(1, volume))
         : this.ambientBaseVolume;
+    const targetVol = this.getIsVoiceSpeaking()
+      ? Math.min(requestedVol, AMBIENT_VOICE_DUCK_VOLUME)
+      : requestedVol;
 
     if (this.ambientFadeTimer) {
       clearInterval(this.ambientFadeTimer);
@@ -312,34 +353,38 @@ class LocalAudioPlayer {
   }
 
   /**
-   * Duck ambient down to 10% while a voice instruction is speaking,
-   * then restore to calibrated baseline (or custom level) once finished.
+   * Duck ambient down to 5% (gain = 0.05) over 120-150ms while voice speaks,
+   * then restore to calibrated baseline (25%) once finished.
    */
-  public duckForVoice(isSpeaking: boolean, targetAfterVoice?: number): void {
+  public duckForVoice(
+    isSpeaking: boolean,
+    fadeDurationMs?: number,
+    targetAfterVoice?: number
+  ): void {
     if (!this.enabled || !this.ambientEl || Platform.OS !== 'web') return;
     if (isSpeaking) {
       this.fadeAmbientVolume(
         Math.min(this.ambientBaseVolume, AMBIENT_VOICE_DUCK_VOLUME),
-        300
+        fadeDurationMs ?? 150
       );
     } else {
       const restoreVol =
         typeof targetAfterVoice === 'number'
           ? targetAfterVoice
           : this.ambientBaseVolume;
-      this.fadeAmbientVolume(restoreVol, 450);
+      this.fadeAmbientVolume(restoreVol, fadeDurationMs ?? 450);
     }
   }
 
   /**
-   * 2. Transition after Retention Voice Intro finishes:
+   * 2. Transition strictly AFTER Retention Voice Intro `onended`:
    * - Stop active breath files
    * - Play bell.mp3
-   * - Lower ambient.mp3 to 20% for focused retention hold
+   * - Fade ambient.mp3 from 5% smoothly up to 25% for retention hold
    */
   public startRetentionHold(): void {
     this.stopActiveBreath();
-    if (!this.enabled) return;
+    if (!this.enabled || this.getIsVoiceSpeaking()) return;
     this.ensureElements();
 
     this.playBell();
@@ -349,7 +394,10 @@ class LocalAudioPlayer {
         if (this.ambientEl.paused) {
           this.ambientEl.muted = false;
           this.ambientEl.loop = true;
-          this.ambientEl.volume = this.ambientBaseVolume;
+          this.ambientEl.volume = Math.min(
+            this.ambientBaseVolume,
+            AMBIENT_VOICE_DUCK_VOLUME
+          );
           const p = this.ambientEl.play();
           if (p && typeof p.catch === 'function') {
             p.catch(() => {});
@@ -362,12 +410,12 @@ class LocalAudioPlayer {
   }
 
   /**
-   * 4a. Transition into 15-second Recovery Breath:
+   * 4a. Transition strictly AFTER Recovery Voice Intro `onended`:
    * - Play bell.mp3
-   * - Return ambient.mp3 volume smoothly back to calibrated baseline (25%)
+   * - Restore ambient.mp3 smoothly back to 25%
    */
   public startRecoveryPhase(): void {
-    if (!this.enabled) return;
+    if (!this.enabled || this.getIsVoiceSpeaking()) return;
     this.ensureElements();
 
     this.playBell();
@@ -377,7 +425,10 @@ class LocalAudioPlayer {
         if (this.ambientEl.paused) {
           this.ambientEl.muted = false;
           this.ambientEl.loop = true;
-          this.ambientEl.volume = Math.min(this.ambientBaseVolume, AMBIENT_RETENTION_VOLUME);
+          this.ambientEl.volume = Math.min(
+            this.ambientBaseVolume,
+            AMBIENT_VOICE_DUCK_VOLUME
+          );
           const p = this.ambientEl.play();
           if (p && typeof p.catch === 'function') {
             p.catch(() => {});
@@ -394,10 +445,10 @@ class LocalAudioPlayer {
 
   /**
    * 3a. Soft rhythmic pulse / gentle clock tick every 1 second during retention hold
-   * Synthesized softly via Web Audio API so user hears active countdown with eyes closed.
+   * Suppressed automatically whenever global voice speaking lock is active.
    */
   public playRetentionTick(): void {
-    if (!this.enabled || Platform.OS !== 'web') return;
+    if (!this.enabled || this.getIsVoiceSpeaking() || Platform.OS !== 'web') return;
     try {
       const ctx = this.getAudioContext();
       if (!ctx) return;
@@ -430,7 +481,7 @@ class LocalAudioPlayer {
    * 3b. Every 30-second milestone chime during retention (soft pleasant singing bowl harmonic)
    */
   public playMilestoneChime(): void {
-    if (!this.enabled || Platform.OS !== 'web') return;
+    if (!this.enabled || this.getIsVoiceSpeaking() || Platform.OS !== 'web') return;
     try {
       const ctx = this.getAudioContext();
       if (!ctx) return;
@@ -455,6 +506,12 @@ class LocalAudioPlayer {
         osc.connect(gain);
         gain.connect(ctx.destination);
 
+        const entry = { osc, gain };
+        this.activeChimeNodes.push(entry);
+        osc.onended = () => {
+          this.activeChimeNodes = this.activeChimeNodes.filter((n) => n !== entry);
+        };
+
         osc.start(now);
         osc.stop(now + 2.45);
       });
@@ -462,10 +519,10 @@ class LocalAudioPlayer {
   }
 
   /**
-   * 4b. Soft release chime at 0s of 15s recovery signalling full exhale & round completion
+   * 4b. Soft release chime after recovery/completion voice finishes
    */
   public playSoftReleaseChime(): void {
-    if (!this.enabled || Platform.OS !== 'web') return;
+    if (!this.enabled || this.getIsVoiceSpeaking() || Platform.OS !== 'web') return;
     try {
       const ctx = this.getAudioContext();
       if (!ctx) return;
@@ -493,6 +550,12 @@ class LocalAudioPlayer {
 
         osc.connect(gain);
         gain.connect(ctx.destination);
+
+        const entry = { osc, gain };
+        this.activeChimeNodes.push(entry);
+        osc.onended = () => {
+          this.activeChimeNodes = this.activeChimeNodes.filter((n) => n !== entry);
+        };
 
         osc.start(start);
         osc.stop(start + dur + 0.05);

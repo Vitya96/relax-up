@@ -39,6 +39,9 @@ const FALLBACK_TEXTS: Record<VoiceCueId, string> = {
 };
 
 const DEFAULT_SAFETY_TIMEOUT_MS = 28000;
+export const VOICE_VOLUME = 1.0;
+
+export type VoiceSpeakingListener = (speaking: boolean, duckDurationMs?: number) => void;
 
 function resolveAssetUri(assetModule: unknown): string {
   if (typeof assetModule === 'string') return assetModule;
@@ -60,9 +63,25 @@ class VoiceGuideEngine {
   private audioElements: Partial<Record<VoiceCueId, HTMLAudioElement>> = {};
   private activeElement: HTMLAudioElement | null = null;
   private activeOverlayElement: HTMLAudioElement | null = null;
+  private _isVoiceSpeaking = false;
+  private speakingListener: VoiceSpeakingListener | null = null;
 
-  // Token incremented on stop()/cancel() so interrupted cues never trigger next phases
+  // Tokens incremented on stop()/cancel() so interrupted cues never overlap or trigger next phases
   private activeToken = 0;
+  private activeOverlayToken = 0;
+
+  public get isVoiceSpeaking(): boolean {
+    return this._isVoiceSpeaking;
+  }
+
+  public setSpeakingListener(listener: VoiceSpeakingListener | null): void {
+    this.speakingListener = listener;
+  }
+
+  private setVoiceSpeakingState(speaking: boolean, duckDurationMs?: number): void {
+    this._isVoiceSpeaking = speaking;
+    this.speakingListener?.(speaking, duckDurationMs);
+  }
 
   private isSpeechSupported(): boolean {
     return (
@@ -180,7 +199,7 @@ class VoiceGuideEngine {
         // Ignore if priming fails before gesture settles
       } finally {
         el.muted = false;
-        el.volume = 0.95;
+        el.volume = VOICE_VOLUME;
       }
     };
 
@@ -208,7 +227,8 @@ class VoiceGuideEngine {
     }
   }
 
-  public stopOverlay(): void {
+  public stopOverlay(keepLock: boolean = false): void {
+    this.activeOverlayToken += 1;
     if (this.activeOverlayElement) {
       try {
         this.activeOverlayElement.onended = null;
@@ -218,11 +238,14 @@ class VoiceGuideEngine {
       } catch {}
       this.activeOverlayElement = null;
     }
+    if (!keepLock && !this.activeElement && this._isVoiceSpeaking) {
+      this.setVoiceSpeakingState(false);
+    }
   }
 
   public stop(): void {
     this.activeToken += 1;
-    this.stopOverlay();
+    this.stopOverlay(true);
 
     if (this.activeElement) {
       try {
@@ -240,24 +263,34 @@ class VoiceGuideEngine {
         window.speechSynthesis.cancel();
       } catch {}
     }
+
+    if (this._isVoiceSpeaking) {
+      this.setVoiceSpeakingState(false);
+    }
   }
 
   /**
    * Non-blocking overlay cue (01b_rhythm, 01c_ten_left, 02b_pre_recovery)
-   * Plays smoothly alongside active breathing/retention without pausing animation.
+   * Acquires global isVoiceSpeaking lock to silence chimes & duck ambient to 5% while speaking.
    */
   public playOverlayCue(
     cueId: VoiceCueId,
     onEnded?: () => void,
-    volume: number = 0.9
+    volume: number = VOICE_VOLUME
   ): void {
     if (!this.enabled || Platform.OS !== 'web') {
       onEnded?.();
       return;
     }
 
+    // Never interrupt an active sequential instruction
+    if (this.activeElement) {
+      onEnded?.();
+      return;
+    }
+
     this.ensureElements();
-    this.stopOverlay();
+    this.stopOverlay(true);
 
     const el = this.audioElements[cueId];
     if (!el) {
@@ -265,23 +298,27 @@ class VoiceGuideEngine {
       return;
     }
 
+    const overlayToken = ++this.activeOverlayToken;
     this.activeOverlayElement = el;
-    el.onended = () => {
+    this.setVoiceSpeakingState(true, 120);
+
+    const completeOverlay = () => {
       el.onended = null;
       el.onerror = null;
       if (this.activeOverlayElement === el) {
         this.activeOverlayElement = null;
       }
-      onEnded?.();
-    };
-    el.onerror = () => {
-      el.onended = null;
-      el.onerror = null;
-      if (this.activeOverlayElement === el) {
-        this.activeOverlayElement = null;
+      if (overlayToken !== this.activeOverlayToken) {
+        return;
+      }
+      if (!this.activeElement) {
+        this.setVoiceSpeakingState(false);
       }
       onEnded?.();
     };
+
+    el.onended = completeOverlay;
+    el.onerror = completeOverlay;
 
     try {
       el.muted = false;
@@ -290,30 +327,43 @@ class VoiceGuideEngine {
       const playPromise = el.play();
       if (playPromise && typeof playPromise.catch === 'function') {
         playPromise.catch(() => {
-          onEnded?.();
+          completeOverlay();
         });
       }
     } catch {
-      onEnded?.();
+      completeOverlay();
     }
   }
 
   /**
    * Strictly sequential cue playback (01_start, 02_retention, 03_recovery, 04_finish, 05_next_round):
-   * Plays bundled studio MP3 and strictly awaits `onended` before returning.
+   * Acquires global voice lock, ducks ambient to 5%, plays bundled studio MP3 at 100%,
+   * and strictly awaits `onended` before resolving and restoring ambient.
    */
   public async playSequentialCue(
     cueId: VoiceCueId,
-    onSpeakingChange?: (speaking: boolean) => void
+    onSpeakingChange?: (speaking: boolean) => void,
+    duckDurationMs: number = 120
   ): Promise<{ completed: boolean; cancelled: boolean }> {
     if (!this.enabled || Platform.OS !== 'web') {
       return { completed: true, cancelled: false };
     }
 
     this.ensureElements();
-    this.stopOverlay();
+    this.stopOverlay(true);
+    if (this.activeElement) {
+      try {
+        this.activeElement.onended = null;
+        this.activeElement.onerror = null;
+        this.activeElement.onloadedmetadata = null;
+        this.activeElement.pause();
+        this.activeElement.currentTime = 0;
+      } catch {}
+      this.activeElement = null;
+    }
 
     const token = ++this.activeToken;
+    this.setVoiceSpeakingState(true, duckDurationMs);
     onSpeakingChange?.(true);
 
     try {
@@ -325,6 +375,7 @@ class VoiceGuideEngine {
           return { completed: false, cancelled: true };
         }
         if (mp3Success) {
+          this.setVoiceSpeakingState(false);
           onSpeakingChange?.(false);
           return { completed: true, cancelled: false };
         }
@@ -336,9 +387,13 @@ class VoiceGuideEngine {
         return { completed: false, cancelled: true };
       }
 
+      this.setVoiceSpeakingState(false);
       onSpeakingChange?.(false);
       return { completed: true, cancelled: false };
     } catch {
+      if (token === this.activeToken) {
+        this.setVoiceSpeakingState(false);
+      }
       onSpeakingChange?.(false);
       return { completed: true, cancelled: token !== this.activeToken };
     }
@@ -399,7 +454,7 @@ class VoiceGuideEngine {
 
       try {
         el.muted = false;
-        el.volume = 0.95;
+        el.volume = VOICE_VOLUME;
         el.currentTime = 0;
         const playPromise = el.play();
         if (playPromise && typeof playPromise.catch === 'function') {

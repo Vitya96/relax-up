@@ -9,12 +9,8 @@ import {
   cancelAnimation,
 } from 'react-native-reanimated';
 import { WimHofPhase, RetentionTarget, RoundResult } from '../types/wimHof';
-import {
-  audioPlayer,
-  AMBIENT_RETENTION_VOLUME,
-  AMBIENT_VOICE_DUCK_VOLUME,
-} from '../utils/audioPlayer';
-import { voiceGuide } from '../utils/voiceGuide';
+import { audioPlayer, AMBIENT_VOICE_DUCK_VOLUME } from '../utils/audioPlayer';
+import { voiceGuide, VOICE_VOLUME } from '../utils/voiceGuide';
 import { safeHaptic } from '../utils/haptics';
 
 export const TOTAL_BREATHS_PER_ROUND = 30;
@@ -177,10 +173,11 @@ export function useWimHofEngine() {
   const runBreathStepRef = useRef<(count: number, subPhase: 'inhale' | 'exhale') => void>(() => {});
   const enterRecoveryWithVoiceIntroRef = useRef<() => Promise<void>>(async () => {});
 
-  // Step 4: Completion Voice Cue -> Show SessionResultModal or Round Summary
+  // Step 4: Completion Voice Cue -> Show SessionResultModal or advance after onended
   const enterOutroAndComplete = useCallback(async () => {
     clearAllTimers();
-    audioPlayer.playSoftReleaseChime();
+    audioPlayer.stopActiveBreath();
+    audioPlayer.stopAllChimesAndBell();
     safeHaptic.completed(true);
 
     breathScale.set(
@@ -202,10 +199,12 @@ export function useWimHofEngine() {
     // Enter OUTRO_SPEAKING state & await completion or next-round audio.onended
     phaseRef.current = 'outroSpeaking';
     setPhase('outroSpeaking');
-    audioPlayer.duckForVoice(true);
+    audioPlayer.duckForVoice(true, 120);
 
     const cueResult = await voiceGuide.playSequentialCue(
-      isFinalRound ? 'finish' : 'nextRound'
+      isFinalRound ? 'finish' : 'nextRound',
+      undefined,
+      120
     );
     if (cueResult.cancelled || phaseRef.current !== 'outroSpeaking') {
       return;
@@ -213,12 +212,12 @@ export function useWimHofEngine() {
 
     if (isFinalRound) {
       audioPlayer.stopAmbient();
+      audioPlayer.playSoftReleaseChime();
       phaseRef.current = 'sessionComplete';
       setPhase('sessionComplete');
       isPlayingRef.current = false;
       setIsPlaying(false);
     } else {
-      audioPlayer.duckForVoice(false);
       advanceToNextRoundRef.current();
     }
   }, [breathScale, clearAllTimers, glowOpacity, liquidLevel]);
@@ -288,13 +287,15 @@ export function useWimHofEngine() {
     starlightRotation,
   ]);
 
-  // Step 3: Retention Finish (or early skip) -> Play Recovery Voice Intro -> Start 15s Countdown
+  // Step 3: Retention Finish (or early skip) -> Cancel cues/chimes -> Duck ambient 5% -> Play 03_recovery.mp3 onended -> Start 15s Hold
   const enterRecoveryWithVoiceIntro = useCallback(async () => {
     if (phaseRef.current !== 'retention') {
       return;
     }
     clearAllTimers();
-    voiceGuide.stopOverlay();
+    voiceGuide.stop();
+    audioPlayer.stopActiveBreath();
+    audioPlayer.stopAllChimesAndBell();
     setRetentionMilestoneText(null);
 
     const finalElapsed = retentionElapsedRef.current;
@@ -314,8 +315,9 @@ export function useWimHofEngine() {
     isPlayingRef.current = true;
     setIsPlaying(true);
 
-    audioPlayer.duckForVoice(true);
-    const cueResult = await voiceGuide.playSequentialCue('recovery');
+    // Immediately duck ambient to 5% over 120ms and play 03_recovery.mp3 in isolation
+    audioPlayer.duckForVoice(true, 120);
+    const cueResult = await voiceGuide.playSequentialCue('recovery', undefined, 120);
     if (cueResult.cancelled || phaseRef.current !== 'recoveryIntroSpeaking') {
       return;
     }
@@ -331,10 +333,10 @@ export function useWimHofEngine() {
   const handleSkipRetention = useCallback(() => {
     if (phaseRef.current !== 'retention') return;
     safeHaptic.selection(true);
-    clearAllTimers();
-    voiceGuide.stopOverlay();
+    audioPlayer.stopAllChimesAndBell();
+    audioPlayer.duckForVoice(true, 120);
     void enterRecoveryWithVoiceIntro();
-  }, [clearAllTimers, enterRecoveryWithVoiceIntro]);
+  }, [enterRecoveryWithVoiceIntro]);
 
   // Active Retention Phase (runs strictly AFTER retention voice intro finishes)
   const startRetentionPhase = useCallback(() => {
@@ -411,8 +413,7 @@ export function useWimHofEngine() {
         audioPlayer.playRetentionTick();
 
         if (targetSec > 10 && remaining === 4 && voiceGuide.isEnabled()) {
-          audioPlayer.duckForVoice(true, AMBIENT_RETENTION_VOLUME);
-          voiceGuide.playOverlayCue('preRecovery', undefined, 0.9);
+          voiceGuide.playOverlayCue('preRecovery', undefined, VOICE_VOLUME);
         }
 
         if (elapsed % 30 === 0) {
@@ -450,10 +451,12 @@ export function useWimHofEngine() {
     starlightRotation,
   ]);
 
-  // Step 2: 30th Exhale Completes -> Pause Timer -> Play Retention Voice -> Start Hold
+  // Step 2: 30th Exhale Completes -> Duck ambient to 5% (150ms) -> Play 02_retention.mp3 onended -> Start Hold & 25% Retention Ambient
   const enterRetentionWithVoiceIntro = useCallback(async () => {
     clearAllTimers();
+    voiceGuide.stop();
     audioPlayer.stopActiveBreath();
+    audioPlayer.stopAllChimesAndBell();
 
     phaseRef.current = 'retentionIntroSpeaking';
     setPhase('retentionIntroSpeaking');
@@ -464,8 +467,8 @@ export function useWimHofEngine() {
     liquidLevel.set(withTiming(0.0, { duration: 300 }));
     glowOpacity.set(withTiming(0.42, { duration: 300 }));
 
-    audioPlayer.duckForVoice(true);
-    const cueResult = await voiceGuide.playSequentialCue('retention');
+    audioPlayer.duckForVoice(true, 150);
+    const cueResult = await voiceGuide.playSequentialCue('retention', undefined, 150);
     if (cueResult.cancelled || phaseRef.current !== 'retentionIntroSpeaking') {
       return;
     }
@@ -493,16 +496,7 @@ export function useWimHofEngine() {
         safeHaptic.phaseChange('inhale', true);
 
         if (count === 20 && voiceGuide.isEnabled()) {
-          audioPlayer.duckForVoice(true);
-          voiceGuide.playOverlayCue(
-            'tenLeft',
-            () => {
-              if (phaseRef.current === 'hyperventilation') {
-                audioPlayer.duckForVoice(false);
-              }
-            },
-            0.82
-          );
+          voiceGuide.playOverlayCue('tenLeft', undefined, VOICE_VOLUME);
         }
 
         breathScale.set(
@@ -587,7 +581,9 @@ export function useWimHofEngine() {
       setRetentionMilestoneText(null);
 
       audioPlayer.startAmbient();
-      audioPlayer.duckForVoice(false);
+      if (!voiceGuide.isVoiceSpeaking) {
+        audioPlayer.duckForVoice(false);
+      }
 
       isPlayingRef.current = true;
       setIsPlaying(true);
@@ -629,24 +625,15 @@ export function useWimHofEngine() {
       audioPlayer.startAmbient();
     }
 
-    const cueResult = await voiceGuide.playSequentialCue('start');
+    const cueResult = await voiceGuide.playSequentialCue('start', undefined, 120);
     if (cueResult.cancelled || phaseRef.current !== 'introSpeaking') {
       return;
     }
 
-    startHyperventilation(1, 'inhale');
     if (voiceGuide.isEnabled()) {
-      audioPlayer.duckForVoice(true);
-      voiceGuide.playOverlayCue(
-        'rhythm',
-        () => {
-          if (phaseRef.current === 'hyperventilation') {
-            audioPlayer.duckForVoice(false);
-          }
-        },
-        0.92
-      );
+      voiceGuide.playOverlayCue('rhythm', undefined, VOICE_VOLUME);
     }
+    startHyperventilation(1, 'inhale');
   }, [clearAllTimers, glowOpacity, liquidLevel, startHyperventilation]);
 
   // Advance to next round immediately after 05_next_round.mp3 completes
@@ -666,6 +653,7 @@ export function useWimHofEngine() {
     clearAllTimers();
     voiceGuide.stop();
     audioPlayer.stopActiveBreath();
+    audioPlayer.stopAllChimesAndBell();
     safeHaptic.selection(true);
     await audioPlayer.unlockAudio();
 
@@ -688,6 +676,7 @@ export function useWimHofEngine() {
     clearAllTimers();
     voiceGuide.stop();
     audioPlayer.stopActiveBreath();
+    audioPlayer.stopAllChimesAndBell();
     audioPlayer.stopAmbient();
     safeHaptic.selection(true);
 

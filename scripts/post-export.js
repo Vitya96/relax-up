@@ -38,6 +38,15 @@ for (const seoFile of ['sitemap.xml', 'robots.txt']) {
 if (fs.existsSync(indexPath)) {
   let html = fs.readFileSync(indexPath, 'utf8');
 
+  // Replace language attribute for Ukrainian / SEO
+  html = html.replace('<html lang="en">', '<html lang="uk">');
+
+  // Set primary Ukrainian SEO title
+  html = html.replace(
+    /<title>[\s\S]*?<\/title>/,
+    '<title>Релакс і Фокус — Дихання за Вімом Хофом онлайн</title>'
+  );
+
   // Replace absolute root paths with /relax-up/
   html = html.replace(/\/relax-up\/relax-up\//g, '/relax-up/');
   html = html.replace(/src="\/(?!relax-up\/)/g, 'src="/relax-up/');
@@ -96,7 +105,7 @@ if (fs.existsSync(indexPath)) {
     );
   }
 
-  // Ensure Apple PWA meta tags
+  // Ensure Apple PWA & SEO / Google Search Console meta tags
   if (!html.includes('apple-mobile-web-app-capable')) {
     const metaTags = `
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -105,6 +114,20 @@ if (fs.existsSync(indexPath)) {
     <meta name="mobile-web-app-capable" content="yes" />
     `;
     html = html.replace('</head>', `${metaTags}\n</head>`);
+  }
+
+  if (!html.includes('google-site-verification')) {
+    const seoTags = `
+    <meta name="google-site-verification" content="DjzT68zo1wpghVXKc45ECpd9uhuUpBUcYaLm_aEZl3c" />
+    <meta name="description" content="Безкоштовний онлайн-тренажер дихання за методом Віма Хофа з таймером затримки до 5 хвилин, звуковими сигналами та візуальним супроводом." />
+    <meta name="keywords" content="вім хоф, дыхание вима хофа, wim hof method, breathwork, дихальні практики, затримка дихання, медитація, pwa" />
+    <link rel="canonical" href="https://vitya96.github.io/relax-up/" />
+    <meta property="og:title" content="Релакс і Фокус — Дихання за Вімом Хофом онлайн" />
+    <meta property="og:description" content="Дихальні практики онлайн: метод Віма Хофа (до 5 хв затримки), 4-7-8, квадратне дихання." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://vitya96.github.io/relax-up/" />
+    `;
+    html = html.replace('</head>', `${seoTags}\n</head>`);
   }
 
   fs.writeFileSync(indexPath, html, 'utf8');

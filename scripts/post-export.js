@@ -23,6 +23,17 @@ if (fs.existsSync(faviconSvgSrc)) {
   console.log('Copied custom SVG favicon to dist/favicon.svg');
 }
 
+// 1c. Copy SEO indexing files (sitemap.xml & robots.txt) directly into dist/
+const publicDir = path.join(__dirname, '..', 'public');
+for (const seoFile of ['sitemap.xml', 'robots.txt']) {
+  const src = path.join(publicDir, seoFile);
+  const dest = path.join(distDir, seoFile);
+  if (fs.existsSync(src)) {
+    fs.copyFileSync(src, dest);
+    console.log(`Copied ${seoFile} to dist/${seoFile}`);
+  }
+}
+
 // 2. Fix dist/index.html paths & PWA viewport
 if (fs.existsSync(indexPath)) {
   let html = fs.readFileSync(indexPath, 'utf8');

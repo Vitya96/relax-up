@@ -11,10 +11,15 @@ export function useSoundEngine() {
   const [ambientVolume, setAmbientVolume] = useState(AMBIENT_NORMAL_VOLUME); // 0.25 calibrated
 
   const ambientEnabledRef = useRef(ambientEnabled);
+  const ambientVolumeRef = useRef(ambientVolume);
 
   useEffect(() => {
     ambientEnabledRef.current = ambientEnabled;
   }, [ambientEnabled]);
+
+  useEffect(() => {
+    ambientVolumeRef.current = ambientVolume;
+  }, [ambientVolume]);
 
   const toggleSound = useCallback(async () => {
     safeHaptic.toggle(true);
@@ -59,19 +64,17 @@ export function useSoundEngine() {
     }
   }, []);
 
-  const syncAmbientPlayback = useCallback(
-    (isActive: boolean) => {
-      if (isActive && ambientEnabledRef.current && audioPlayer.isEnabled()) {
-        audioPlayer.startAmbient(ambientVolume);
-      } else {
-        audioPlayer.stopAmbient();
-      }
-    },
-    [ambientVolume]
-  );
+  const syncAmbientPlayback = useCallback((isActive: boolean) => {
+    if (isActive && ambientEnabledRef.current && audioPlayer.isEnabled()) {
+      audioPlayer.startAmbient(ambientVolumeRef.current);
+    } else {
+      audioPlayer.stopAmbient();
+    }
+  }, []);
 
   const updateAmbientVolume = useCallback((vol: number) => {
-    const clamped = Math.max(0, Math.min(1, vol));
+    const raw = Number(vol);
+    const clamped = Number.isFinite(raw) ? Math.max(0, Math.min(1, raw)) : 0;
     setAmbientVolume(clamped);
     audioPlayer.setAmbientVolume(clamped);
   }, []);

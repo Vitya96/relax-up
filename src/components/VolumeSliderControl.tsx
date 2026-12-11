@@ -25,7 +25,8 @@ export const VolumeSliderControl: React.FC<VolumeSliderControlProps> = ({
   onToggleMute,
 }) => {
   const [trackWidth, setTrackWidth] = useState<number>(140);
-  const percent = Math.round((soundEnabled ? volume : 0) * 100);
+  const safeVolume = Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : 0;
+  const percent = Math.round((soundEnabled ? safeVolume : 0) * 100);
 
   const handleTrackLayout = (e: LayoutChangeEvent) => {
     setTrackWidth(Math.max(60, e.nativeEvent.layout.width));
@@ -33,7 +34,8 @@ export const VolumeSliderControl: React.FC<VolumeSliderControlProps> = ({
 
   const handleTouchSeek = (e: GestureResponderEvent) => {
     if (trackWidth <= 0) return;
-    const x = e.nativeEvent.locationX;
+    const x = Number(e.nativeEvent.locationX);
+    if (!Number.isFinite(x)) return;
     const ratio = Math.max(0, Math.min(1, x / trackWidth));
     onChangeVolume(Math.round(ratio * 100) / 100);
   };
@@ -85,8 +87,11 @@ export const VolumeSliderControl: React.FC<VolumeSliderControlProps> = ({
             value={percent}
             aria-label="Гучність фонового звуку"
             onChange={(e) => {
-              const nextVal = Number(e.target.value) / 100;
-              onChangeVolume(nextVal);
+              const raw = Number(e.target.value);
+              const clamped = Number.isFinite(raw)
+                ? Math.max(0, Math.min(1, raw / 100))
+                : 0;
+              onChangeVolume(clamped);
             }}
             style={{
               width: '100%',

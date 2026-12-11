@@ -30,6 +30,8 @@ class LocalAudioPlayer {
   private ambientEl: HTMLAudioElement | null = null;
 
   private ctx: AudioContext | null = null;
+  private ambientSourceNode: MediaElementAudioSourceNode | null = null;
+  private ambientGainNode: GainNode | null = null;
   private ambientFadeTimer: ReturnType<typeof setInterval> | null = null;
 
   private enabled = true;
@@ -106,9 +108,63 @@ class LocalAudioPlayer {
           this.ambientEl.volume = AMBIENT_NORMAL_VOLUME;
         }
       }
+      this.ensureAmbientGainGraph();
     } catch {
       // Safe fallback when Audio API is restricted
     }
+  }
+
+  private ensureAmbientGainGraph(): GainNode | null {
+    if (Platform.OS !== 'web' || !this.ambientEl) return null;
+    if (this.ambientGainNode) return this.ambientGainNode;
+
+    const ctx = this.getAudioContext();
+    if (!ctx || typeof ctx.createMediaElementSource !== 'function') return null;
+
+    try {
+      this.ambientEl.volume = 1.0;
+      const src = ctx.createMediaElementSource(this.ambientEl);
+      const gain = ctx.createGain();
+      const initialGain =
+        this.ambientBaseVolume * (this.getIsVoiceSpeaking() ? 0.2 : 1.0);
+      gain.gain.setValueAtTime(initialGain, ctx.currentTime);
+      src.connect(gain);
+      gain.connect(ctx.destination);
+      this.ambientSourceNode = src;
+      this.ambientGainNode = gain;
+      return gain;
+    } catch {
+      return null;
+    }
+  }
+
+  private applyAmbientGain(targetGain: number, timeConstant: number = 0.03): void {
+    if (!this.ambientEl || Platform.OS !== 'web') return;
+    const clamped = Number.isFinite(targetGain)
+      ? Math.max(0, Math.min(1, targetGain))
+      : 0;
+
+    const ctx = this.getAudioContext();
+    if (ctx && ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+
+    const gainNode = this.ensureAmbientGainGraph();
+    if (gainNode && ctx) {
+      try {
+        const now = ctx.currentTime;
+        this.ambientEl.volume = 1.0;
+        gainNode.gain.cancelScheduledValues(now);
+        gainNode.gain.setTargetAtTime(clamped, now, Math.max(0.01, timeConstant));
+        return;
+      } catch {
+        // Fall through to HTMLAudioElement.volume
+      }
+    }
+
+    try {
+      this.ambientEl.volume = clamped;
+    } catch {}
   }
 
   /**
@@ -149,7 +205,11 @@ class LocalAudioPlayer {
         // Ignore if priming fails before user gesture settles
       } finally {
         el.muted = false;
-        el.volume = targetVolume;
+        if (el !== this.ambientEl || !this.ambientGainNode) {
+          el.volume = targetVolume;
+        } else {
+          el.volume = 1.0;
+        }
       }
     };
 
@@ -257,7 +317,7 @@ class LocalAudioPlayer {
   }
 
   /**
-   * Smoothly interpolate ambient.mp3 volume (e.g. 0.25 <-> 0.05) over exact durationMs
+   * Smoothly interpolate ambient.mp3 volume via Web Audio GainNode (or HTMLAudioElement fallback)
    */
   public fadeAmbientVolume(targetVolume: number, durationMs: number = 700): void {
     if (this.ambientFadeTimer) {
@@ -266,7 +326,21 @@ class LocalAudioPlayer {
     }
     if (!this.ambientEl || Platform.OS !== 'web') return;
 
-    const clampedTarget = Math.max(0, Math.min(1, targetVolume));
+    const raw = Number(targetVolume);
+    const clampedTarget = Number.isFinite(raw) ? Math.max(0, Math.min(1, raw)) : 0;
+
+    // Prefer hardware-smooth Web Audio GainNode when attached
+    const ctx = this.getAudioContext();
+    const gainNode = this.ensureAmbientGainGraph();
+    if (gainNode && ctx) {
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+      const tc = durationMs <= 0 ? 0.01 : Math.max(0.02, durationMs / 3000);
+      this.applyAmbientGain(clampedTarget, tc);
+      return;
+    }
+
     const startVol = this.ambientEl.volume;
     const diff = clampedTarget - startVol;
 
@@ -300,18 +374,18 @@ class LocalAudioPlayer {
   }
 
   /**
-   * Start looped ambient.mp3 at normal breathing volume (0.25), or 0.05 if voice lock is active
+   * Start looped ambient.mp3 at normal breathing volume (0.25), or 0.2x ducked if voice lock is active
    */
   public startAmbient(volume?: number): void {
     if (!this.enabled) return;
     this.ensureElements();
 
     const requestedVol =
-      typeof volume === 'number'
+      typeof volume === 'number' && Number.isFinite(volume)
         ? Math.max(0, Math.min(1, volume))
         : this.ambientBaseVolume;
     const targetVol = this.getIsVoiceSpeaking()
-      ? Math.min(requestedVol, AMBIENT_VOICE_DUCK_VOLUME)
+      ? requestedVol * 0.2
       : requestedVol;
 
     if (this.ambientFadeTimer) {
@@ -323,7 +397,7 @@ class LocalAudioPlayer {
       try {
         this.ambientEl.muted = false;
         this.ambientEl.loop = true;
-        this.ambientEl.volume = targetVol;
+        this.applyAmbientGain(targetVol, 0.02);
         if (this.ambientEl.paused) {
           const promise = this.ambientEl.play();
           if (promise && typeof promise.catch === 'function') {
@@ -335,9 +409,18 @@ class LocalAudioPlayer {
   }
 
   public setAmbientVolume(volume: number): void {
-    const clamped = Math.max(0, Math.min(1, volume));
+    const raw = Number(volume);
+    const clamped = Number.isFinite(raw) ? Math.max(0, Math.min(1, raw)) : 0;
     this.ambientBaseVolume = clamped;
-    this.fadeAmbientVolume(clamped, 120);
+
+    if (this.ambientFadeTimer) {
+      clearInterval(this.ambientFadeTimer);
+      this.ambientFadeTimer = null;
+    }
+
+    const duckMultiplier = this.getIsVoiceSpeaking() ? 0.2 : 1.0;
+    const targetGain = Math.max(0, Math.min(1, clamped * duckMultiplier));
+    this.applyAmbientGain(targetGain, 0.03);
   }
 
   public getAmbientVolume(): number {
@@ -353,8 +436,8 @@ class LocalAudioPlayer {
   }
 
   /**
-   * Duck ambient down to 5% (gain = 0.05) over 120-150ms while voice speaks,
-   * then restore to calibrated baseline (25%) once finished.
+   * Duck ambient to 0.2x (5% at 0.25 default) while voice speaks,
+   * then restore to calibrated baseline (1.0x) once finished.
    */
   public duckForVoice(
     isSpeaking: boolean,
@@ -363,13 +446,14 @@ class LocalAudioPlayer {
   ): void {
     if (!this.enabled || !this.ambientEl || Platform.OS !== 'web') return;
     if (isSpeaking) {
-      this.fadeAmbientVolume(
-        Math.min(this.ambientBaseVolume, AMBIENT_VOICE_DUCK_VOLUME),
-        fadeDurationMs ?? 150
+      const duckedGain = Math.min(
+        this.ambientBaseVolume * 0.2,
+        AMBIENT_VOICE_DUCK_VOLUME
       );
+      this.fadeAmbientVolume(duckedGain, fadeDurationMs ?? 150);
     } else {
       const restoreVol =
-        typeof targetAfterVoice === 'number'
+        typeof targetAfterVoice === 'number' && Number.isFinite(targetAfterVoice)
           ? targetAfterVoice
           : this.ambientBaseVolume;
       this.fadeAmbientVolume(restoreVol, fadeDurationMs ?? 450);
@@ -380,7 +464,7 @@ class LocalAudioPlayer {
    * 2. Transition strictly AFTER Retention Voice Intro `onended`:
    * - Stop active breath files
    * - Play bell.mp3
-   * - Fade ambient.mp3 from 5% smoothly up to 25% for retention hold
+   * - Fade ambient.mp3 smoothly up to calibrated baseline (25% default) for retention hold
    */
   public startRetentionHold(): void {
     this.stopActiveBreath();
@@ -394,10 +478,7 @@ class LocalAudioPlayer {
         if (this.ambientEl.paused) {
           this.ambientEl.muted = false;
           this.ambientEl.loop = true;
-          this.ambientEl.volume = Math.min(
-            this.ambientBaseVolume,
-            AMBIENT_VOICE_DUCK_VOLUME
-          );
+          this.applyAmbientGain(this.ambientBaseVolume * 0.2, 0.02);
           const p = this.ambientEl.play();
           if (p && typeof p.catch === 'function') {
             p.catch(() => {});
@@ -412,7 +493,7 @@ class LocalAudioPlayer {
   /**
    * 4a. Transition strictly AFTER Recovery Voice Intro `onended`:
    * - Play bell.mp3
-   * - Restore ambient.mp3 smoothly back to 25%
+   * - Restore ambient.mp3 smoothly back to calibrated baseline (25% default)
    */
   public startRecoveryPhase(): void {
     if (!this.enabled || this.getIsVoiceSpeaking()) return;
@@ -425,10 +506,7 @@ class LocalAudioPlayer {
         if (this.ambientEl.paused) {
           this.ambientEl.muted = false;
           this.ambientEl.loop = true;
-          this.ambientEl.volume = Math.min(
-            this.ambientBaseVolume,
-            AMBIENT_VOICE_DUCK_VOLUME
-          );
+          this.applyAmbientGain(this.ambientBaseVolume * 0.2, 0.02);
           const p = this.ambientEl.play();
           if (p && typeof p.catch === 'function') {
             p.catch(() => {});

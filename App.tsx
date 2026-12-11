@@ -27,7 +27,7 @@ import { safeHaptic } from './src/utils/haptics';
 
 export default function App() {
   const { width } = useWindowDimensions();
-  const isWideLayout = width >= 460;
+  const isWideLayout = width >= 520;
 
   const [pattern, setPattern] = useState<BreathingPattern>(DEFAULT_PATTERN);
   const [hapticsEnabled, setHapticsEnabled] = useState<boolean>(true);
@@ -238,16 +238,16 @@ export default function App() {
                   </Text>
                 </TouchableOpacity>
 
-                {/* Haptic Pulse Toggle Pill */}
+                {/* Haptic Pulse Toggle Pill Badge */}
                 <TouchableOpacity
                   activeOpacity={0.78}
                   onPress={toggleHaptics}
                   style={[
-                    styles.iconPill,
+                    styles.topBadge,
                     hapticsEnabled && styles.hapticPillActive,
                     hapticsEnabled && Platform.OS === 'web'
                       ? ({
-                          boxShadow: '0 0 16px rgba(138, 227, 195, 0.28)',
+                          boxShadow: '0 0 16px rgba(138, 227, 195, 0.24)',
                         } as any)
                       : null,
                   ]}
@@ -265,6 +265,24 @@ export default function App() {
                         : NATURE_THEME.colors.textMuted
                     }
                   />
+                  <Text
+                    style={[
+                      styles.topBadgeText,
+                      hapticsEnabled && { color: NATURE_THEME.colors.textPrimary },
+                    ]}
+                  >
+                    {'Вібро: '}
+                    <Text
+                      style={{
+                        color: hapticsEnabled
+                          ? NATURE_THEME.colors.auroraMint
+                          : NATURE_THEME.colors.textMuted,
+                        fontWeight: '700',
+                      }}
+                    >
+                      {hapticsEnabled ? 'УВІМК' : 'ВИМК'}
+                    </Text>
+                  </Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -346,14 +364,17 @@ const styles = StyleSheet.create({
   topControlsGroup: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'flex-end',
+    flexWrap: 'wrap',
+    flexShrink: 1,
     gap: 6,
   },
   topBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    minHeight: 36,
-    paddingHorizontal: 10,
+    minHeight: 34,
+    paddingHorizontal: 9,
     paddingVertical: 5,
     borderRadius: NATURE_THEME.radius.pill,
     backgroundColor: NATURE_THEME.colors.cardBg,
@@ -369,16 +390,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: NATURE_THEME.colors.textSecondary,
     letterSpacing: 0.2,
-  },
-  iconPill: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: NATURE_THEME.colors.cardBg,
-    borderWidth: 1,
-    borderColor: NATURE_THEME.colors.cardBorder,
   },
   hapticPillActive: {
     borderColor: 'rgba(138, 227, 195, 0.42)',

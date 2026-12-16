@@ -191,9 +191,10 @@ export const VesselStage: React.FC<VesselStageProps> = ({
       : ['#5EEAD4', '#0F766E', '#134E4A']);
 
   return (
-    <View style={styles.wrapper}>
+    <View style={styles.wrapper} pointerEvents="none">
       {/* Subtle Ambient Aura behind the luxury capsule */}
       <Animated.View
+        pointerEvents="none"
         style={[
           styles.outerGlow,
           auraStyle,

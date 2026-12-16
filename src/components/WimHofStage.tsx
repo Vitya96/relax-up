@@ -568,6 +568,7 @@ const styles = StyleSheet.create({
   switcherOuter: {
     width: '100%',
     paddingHorizontal: 14,
+    zIndex: 20,
   },
   segmentedBar: {
     backgroundColor: NATURE_THEME.colors.glassSegmentBg,
@@ -682,6 +683,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 74,
+    zIndex: 20,
   },
   controlsRow: {
     flexDirection: 'row',

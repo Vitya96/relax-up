@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { CALM_VOICE_ASSETS } from './calmVoiceAssets';
 
 export type VoiceCueId =
   | 'start'
@@ -8,9 +9,13 @@ export type VoiceCueId =
   | 'preRecovery'
   | 'recovery'
   | 'finish'
-  | 'nextRound';
+  | 'nextRound'
+  | 'boxStart'
+  | 'relax478Start'
+  | 'extendedStart'
+  | 'calmStart';
 
-// Static Metro/Expo requires so all 8 voice MP3 files are bundled into dist/
+// Static Metro/Expo requires so all Wim Hof & calm breathing voice MP3 files are bundled into dist/
 const VOICE_ASSETS: Record<VoiceCueId, unknown> = {
   start: require('../../assets/audio/voice/01_start.mp3'),
   rhythm: require('../../assets/audio/voice/01b_rhythm.mp3'),
@@ -20,7 +25,32 @@ const VOICE_ASSETS: Record<VoiceCueId, unknown> = {
   recovery: require('../../assets/audio/voice/03_recovery.mp3'),
   finish: require('../../assets/audio/voice/04_finish.mp3'),
   nextRound: require('../../assets/audio/voice/05_next_round.mp3'),
+  boxStart: CALM_VOICE_ASSETS.boxStart,
+  relax478Start: CALM_VOICE_ASSETS.relax478Start,
+  extendedStart: CALM_VOICE_ASSETS.extendedStart,
+  calmStart: CALM_VOICE_ASSETS.calmStart,
 };
+
+// Non-Wim-Hof modes strictly never fall back to robotic window.speechSynthesis
+const MP3_ONLY_CUES = new Set<VoiceCueId>([
+  'boxStart',
+  'relax478Start',
+  'extendedStart',
+  'calmStart',
+]);
+
+export function getCalmIntroCueId(patternId: string): VoiceCueId {
+  switch (patternId) {
+    case 'box-breathing':
+      return 'boxStart';
+    case 'relax-478':
+      return 'relax478Start';
+    case 'extended-exhale':
+      return 'extendedStart';
+    default:
+      return 'calmStart';
+  }
+}
 
 const FALLBACK_TEXTS: Record<VoiceCueId, string> = {
   start:
@@ -36,6 +66,10 @@ const FALLBACK_TEXTS: Record<VoiceCueId, string> = {
     'Плавно видихніть. Вправу завершено, відчуйте спокій у тілі.',
   nextRound:
     'Чудово. Починаємо наступний раунд, тридцять глибоких вдихів.',
+  boxStart: '',
+  relax478Start: '',
+  extendedStart: '',
+  calmStart: '',
 };
 
 const DEFAULT_SAFETY_TIMEOUT_MS = 28000;
@@ -379,6 +413,21 @@ class VoiceGuideEngine {
           onSpeakingChange?.(false);
           return { completed: true, cancelled: false };
         }
+      }
+
+      // If a calm mode MP3 failed or wasn't present, try calmStart MP3 and never fall back to robotic TTS
+      if (MP3_ONLY_CUES.has(cueId)) {
+        const fallbackEl = cueId !== 'calmStart' ? this.audioElements.calmStart : undefined;
+        if (fallbackEl) {
+          await this.playAudioElementSequential(fallbackEl, token);
+          if (token !== this.activeToken) {
+            onSpeakingChange?.(false);
+            return { completed: false, cancelled: true };
+          }
+        }
+        this.setVoiceSpeakingState(false);
+        onSpeakingChange?.(false);
+        return { completed: true, cancelled: false };
       }
 
       await this.playTtsWithTimeout(FALLBACK_TEXTS[cueId], token);

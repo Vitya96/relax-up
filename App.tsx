@@ -1,10 +1,9 @@
-import React, { useState, useCallback, useEffect, useRef } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import {
   StyleSheet,
   View,
   Text,
   Platform,
-  TouchableWithoutFeedback,
   TouchableOpacity,
   useWindowDimensions,
 } from 'react-native';
@@ -31,7 +30,6 @@ export default function App() {
 
   const [pattern, setPattern] = useState<BreathingPattern>(DEFAULT_PATTERN);
   const [hapticsEnabled, setHapticsEnabled] = useState<boolean>(true);
-  const hasSpokenStandardIntroRef = useRef<boolean>(false);
 
   const {
     soundEnabled,
@@ -59,13 +57,6 @@ export default function App() {
     (phase: BreathPhase, duration: number) => {
       safeHaptic.phaseChange(phase, true);
       playPhaseAudio(phase, duration);
-
-      if (phase === 'inhale' && !hasSpokenStandardIntroRef.current) {
-        hasSpokenStandardIntroRef.current = true;
-        voiceGuide.speakQuickCue(
-          'Починаємо практику. Приготуйтесь до спокійного дихання.'
-        );
-      }
     },
     [playPhaseAudio]
   );
@@ -73,14 +64,13 @@ export default function App() {
   const handleSessionComplete = useCallback(() => {
     safeHaptic.completed(true);
     audioPlayer.stopActiveBreath();
-    voiceGuide.speakQuickCue(
-      'Плавно видихніть. Вправу завершено, відпочиньте.'
-    );
+    audioPlayer.playSoftReleaseChime();
     syncAmbientPlayback(false);
   }, [syncAmbientPlayback]);
 
   const {
     isActive,
+    isIntroSpeaking,
     currentPhaseConfig,
     phaseSecondsLeft,
     cycleCount,
@@ -99,34 +89,28 @@ export default function App() {
     if (pattern.id === 'wim-hof') {
       syncAmbientPlayback(false);
     } else {
-      syncAmbientPlayback(isActive);
+      syncAmbientPlayback(isActive || isIntroSpeaking);
     }
-  }, [isActive, pattern.id, syncAmbientPlayback]);
+  }, [isActive, isIntroSpeaking, pattern.id, syncAmbientPlayback]);
 
   const handleResetStandard = useCallback(() => {
-    hasSpokenStandardIntroRef.current = false;
     voiceGuide.stop();
     audioPlayer.stopActiveBreath();
+    audioPlayer.stopAllChimesAndBell();
     resetSession();
   }, [resetSession]);
 
   const handleToggleStandardPlay = useCallback(async () => {
     await audioPlayer.unlockAudio();
-    if (isActive) {
-      voiceGuide.stop();
-      audioPlayer.stopActiveBreath();
-    } else if (cycleCount === 0) {
-      hasSpokenStandardIntroRef.current = false;
-    }
     togglePlayPause();
-  }, [cycleCount, isActive, togglePlayPause]);
+  }, [togglePlayPause]);
 
   const handleSelectTechnique = useCallback(
     (newPattern: BreathingPattern) => {
-      hasSpokenStandardIntroRef.current = false;
       voiceGuide.stop();
       audioPlayer.stopActiveBreath();
-      audioPlayer.stopRetentionHold();
+      audioPlayer.stopAllChimesAndBell();
+      audioPlayer.stopAmbient();
       setPattern(newPattern);
       selectPattern(newPattern);
     },
@@ -162,9 +146,8 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <TouchableWithoutFeedback onPress={handleTouchUnlock}>
-        <View style={styles.root}>
-          <StatusBar style="light" />
+      <View style={styles.root} onTouchStart={handleTouchUnlock}>
+        <StatusBar style="light" />
 
           {/* Ultra-Deep Meditative Obsidian / Sapphire Backdrop */}
           <LinearGradient
@@ -182,7 +165,7 @@ export default function App() {
           <AbstractCanvas
             accentColor={pattern.theme.accent}
             accentGlow={pattern.theme.accentGlow}
-            isActive={isActive || pattern.id === 'wim-hof'}
+            isActive={isActive || isIntroSpeaking || pattern.id === 'wim-hof'}
           />
 
           <SafeAreaView style={styles.safeArea}>
@@ -302,6 +285,7 @@ export default function App() {
                 pattern={pattern}
                 onSelectPattern={handleSelectTechnique}
                 isActive={isActive}
+                isIntroSpeaking={isIntroSpeaking}
                 onTogglePlayPause={handleToggleStandardPlay}
                 onReset={handleResetStandard}
                 currentPhaseConfig={currentPhaseConfig}
@@ -318,8 +302,7 @@ export default function App() {
               />
             )}
           </SafeAreaView>
-        </View>
-      </TouchableWithoutFeedback>
+      </View>
     </SafeAreaProvider>
   );
 }

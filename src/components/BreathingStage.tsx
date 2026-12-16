@@ -22,6 +22,7 @@ interface BreathingStageProps {
   pattern: BreathingPattern;
   onSelectPattern: (p: BreathingPattern) => void;
   isActive: boolean;
+  isIntroSpeaking?: boolean;
   onTogglePlayPause: () => void;
   onReset: () => void;
   currentPhaseConfig: PhaseConfig;
@@ -41,6 +42,7 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
   pattern,
   onSelectPattern,
   isActive,
+  isIntroSpeaking = false,
   onTogglePlayPause,
   onReset,
   currentPhaseConfig,
@@ -65,6 +67,7 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
   };
 
   const isHoldEmpty = isActive && currentPhaseConfig?.phase === 'holdOut';
+  const isRunningOrSpeaking = isActive || isIntroSpeaking;
 
   const vesselLiquidColors: [string, string, string] =
     pattern.id === 'relax-478'
@@ -125,15 +128,26 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
         accentColor={accent}
         accentGlow={accentGlow}
         isRetention={isHoldEmpty}
-        primaryText={isActive && currentPhaseConfig ? `${phaseSecondsLeft}` : pattern.ratio}
-        secondaryText={isActive ? 'с' : undefined}
+        isSpeaking={isIntroSpeaking}
+        primaryText={
+          isIntroSpeaking
+            ? ''
+            : isActive && currentPhaseConfig
+            ? `${phaseSecondsLeft}`
+            : pattern.ratio
+        }
+        secondaryText={!isIntroSpeaking && isActive ? 'с' : undefined}
         phaseLabel={
-          isActive && currentPhaseConfig
+          isIntroSpeaking
+            ? 'ПІДГОТОВКА'
+            : isActive && currentPhaseConfig
             ? currentPhaseConfig.label.toUpperCase()
             : pattern.name.toUpperCase()
         }
         instructionText={
-          isActive && currentPhaseConfig
+          isIntroSpeaking
+            ? 'Слухайте інструкцію...'
+            : isActive && currentPhaseConfig
             ? currentPhaseConfig.instruction
             : 'Торкніться для початку'
         }
@@ -175,7 +189,7 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
                 } as any)
               : null,
           ]}
-          accessibilityLabel={isActive ? 'Пауза' : 'Почати дихання'}
+          accessibilityLabel={isRunningOrSpeaking ? 'Пауза' : 'Почати дихання'}
         >
           <LinearGradient
             colors={[
@@ -189,7 +203,7 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
           />
 
           <Svg width={28} height={28} viewBox="0 0 28 28">
-            {isActive ? (
+            {isRunningOrSpeaking ? (
               <>
                 <Line
                   x1="10"
@@ -322,6 +336,7 @@ const styles = StyleSheet.create({
   switcherOuter: {
     width: '100%',
     paddingHorizontal: 14,
+    zIndex: 20,
   },
   segmentedBar: {
     backgroundColor: NATURE_THEME.colors.glassSegmentBg,
@@ -364,6 +379,7 @@ const styles = StyleSheet.create({
     width: '100%',
     paddingHorizontal: 24,
     gap: 24,
+    zIndex: 20,
   },
   actionButton: {
     width: 46,
@@ -395,6 +411,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     gap: 6,
     marginBottom: 2,
+    zIndex: 20,
   },
   descriptionCard: {
     backgroundColor: NATURE_THEME.colors.cardBg,

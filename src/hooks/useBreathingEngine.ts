@@ -9,6 +9,8 @@ import {
 } from 'react-native-reanimated';
 import { BreathingPattern, BreathPhase, PhaseConfig, SessionDuration } from '../types/breathing';
 import { DEFAULT_PATTERN } from '../constants/patterns';
+import { audioPlayer } from '../utils/audioPlayer';
+import { voiceGuide, getCalmIntroCueId } from '../utils/voiceGuide';
 
 interface UseBreathingEngineProps {
   initialPattern?: BreathingPattern;
@@ -23,6 +25,7 @@ export function useBreathingEngine({
 }: UseBreathingEngineProps = {}) {
   const [pattern, setPattern] = useState<BreathingPattern>(initialPattern);
   const [isActive, setIsActive] = useState<boolean>(false);
+  const [isIntroSpeaking, setIsIntroSpeaking] = useState<boolean>(false);
   const [currentPhaseIndex, setCurrentPhaseIndex] = useState<number>(0);
   const [phaseSecondsLeft, setPhaseSecondsLeft] = useState<number>(
     initialPattern.phases[0]?.duration ?? 4
@@ -47,6 +50,9 @@ export function useBreathingEngine({
   const phaseTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const sessionTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const transitionTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isIntroSpeakingRef = useRef<boolean>(false);
+  const hasPlayedIntroRef = useRef<boolean>(false);
+  const introTokenRef = useRef<number>(0);
 
   // Soft text crossfade animation (~250ms)
   const triggerTextCrossfade = useCallback(() => {
@@ -224,6 +230,7 @@ export function useBreathingEngine({
       setTotalElapsedSeconds((prev) => {
         const next = prev + 1;
         if (targetDuration !== null && next >= targetDuration) {
+          hasPlayedIntroRef.current = false;
           setIsActive(false);
           setIsSessionComplete(true);
           onSessionComplete?.();
@@ -239,20 +246,84 @@ export function useBreathingEngine({
     };
   }, [isActive, targetDuration, advanceToNextPhase, onSessionComplete, triggerTextCrossfade]);
 
-  // Start or resume session
-  const startSession = useCallback(() => {
-    if (activePhases.length === 0) return;
+  // Cleanup pending intro speech on unmount
+  useEffect(() => {
+    const tokenRef = introTokenRef;
+    return () => {
+      tokenRef.current += 1;
+      isIntroSpeakingRef.current = false;
+    };
+  }, []);
+
+  // Start or resume session — strictly plays human MP3 intro onended before starting breathing loop
+  const startSession = useCallback(async () => {
+    if (activePhases.length === 0 || isIntroSpeakingRef.current) return;
+
+    await audioPlayer.unlockAudio();
+
+    if (!hasPlayedIntroRef.current && voiceGuide.isEnabled()) {
+      const introCueId = getCalmIntroCueId(pattern.id);
+      const token = ++introTokenRef.current;
+
+      isIntroSpeakingRef.current = true;
+      setIsIntroSpeaking(true);
+      setIsSessionComplete(false);
+      setIsActive(false);
+
+      cancelAnimation(breathScale);
+      cancelAnimation(liquidLevel);
+      cancelAnimation(phaseProgress);
+      cancelAnimation(glowOpacity);
+      liquidLevel.set(withTiming(0.0, { duration: 250 }));
+      glowOpacity.set(withTiming(0.45, { duration: 300 }));
+
+      audioPlayer.duckForVoice(true, 120);
+      const cueResult = await voiceGuide.playSequentialCue(
+        introCueId,
+        undefined,
+        120
+      );
+      if (
+        cueResult.cancelled ||
+        token !== introTokenRef.current ||
+        !isIntroSpeakingRef.current
+      ) {
+        return;
+      }
+
+      hasPlayedIntroRef.current = true;
+      isIntroSpeakingRef.current = false;
+      setIsIntroSpeaking(false);
+    }
+
     setIsSessionComplete(false);
     setIsActive(true);
 
     const currentPhase = activePhases[currentPhaseIndex] || activePhases[0];
     triggerPhaseAnimation(currentPhase);
     onPhaseChange?.(currentPhase.phase, currentPhase.duration);
-  }, [activePhases, currentPhaseIndex, onPhaseChange, triggerPhaseAnimation]);
+  }, [
+    activePhases,
+    breathScale,
+    currentPhaseIndex,
+    glowOpacity,
+    liquidLevel,
+    onPhaseChange,
+    pattern.id,
+    phaseProgress,
+    triggerPhaseAnimation,
+  ]);
 
-  // Pause session
+  // Pause session (immediately stops intro speaking or active timers/audio cleanly)
   const pauseSession = useCallback(() => {
+    introTokenRef.current += 1;
+    if (isIntroSpeakingRef.current) {
+      isIntroSpeakingRef.current = false;
+      setIsIntroSpeaking(false);
+      voiceGuide.stop();
+    }
     setIsActive(false);
+    audioPlayer.stopActiveBreath();
     cancelAnimation(breathScale);
     cancelAnimation(liquidLevel);
     cancelAnimation(phaseProgress);
@@ -261,16 +332,22 @@ export function useBreathingEngine({
 
   // Toggle play/pause
   const togglePlayPause = useCallback(() => {
-    if (isActive) {
+    if (isActive || isIntroSpeakingRef.current) {
       pauseSession();
     } else {
-      startSession();
+      void startSession();
     }
   }, [isActive, pauseSession, startSession]);
 
   // Reset session to beginning
   const resetSession = useCallback(() => {
+    introTokenRef.current += 1;
+    isIntroSpeakingRef.current = false;
+    hasPlayedIntroRef.current = false;
+    setIsIntroSpeaking(false);
     setIsActive(false);
+    voiceGuide.stop();
+    audioPlayer.stopActiveBreath();
     cancelAnimation(breathScale);
     cancelAnimation(liquidLevel);
     cancelAnimation(phaseProgress);
@@ -292,10 +369,16 @@ export function useBreathingEngine({
     textOpacity.set(withTiming(1.0, { duration: 300 }));
   }, [breathScale, glowOpacity, liquidLevel, pattern.phases, phaseProgress, textOpacity]);
 
-  // Switch breathing pattern
+  // Switch breathing pattern cleanly to idle Play state
   const selectPattern = useCallback(
     (newPattern: BreathingPattern) => {
+      introTokenRef.current += 1;
+      isIntroSpeakingRef.current = false;
+      hasPlayedIntroRef.current = false;
+      setIsIntroSpeaking(false);
       setIsActive(false);
+      voiceGuide.stop();
+      audioPlayer.stopActiveBreath();
       cancelAnimation(breathScale);
       cancelAnimation(liquidLevel);
       cancelAnimation(phaseProgress);
@@ -321,6 +404,7 @@ export function useBreathingEngine({
   return {
     pattern,
     isActive,
+    isIntroSpeaking,
     currentPhaseIndex,
     currentPhaseConfig,
     phaseSecondsLeft,

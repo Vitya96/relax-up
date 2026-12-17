@@ -74,14 +74,31 @@ if (fs.existsSync(indexPath)) {
     );
   }
 
-  // Inject PWA & iOS Safari full-height viewport fit & overscroll prevention
+  // Inject Alpine Frost / Morning Mountains :root variables, PWA viewport fit & overscroll prevention
   const viewportStyles = `
+    :root {
+      --bg-top: #0E1722;
+      --bg-bottom: #1D3044;
+      --surface: rgba(255, 255, 255, 0.06);
+      --surface-hover: rgba(255, 255, 255, 0.11);
+      --border-subtle: rgba(136, 192, 208, 0.18);
+      --accent: #88C0D0;
+      --accent-strong: #A3D5E4;
+      --accent-glow: rgba(136, 192, 208, 0.35);
+      --text-main: #ECEFF4;
+      --text-muted: rgba(236, 239, 244, 0.65);
+      --warning-bg: rgba(214, 181, 117, 0.10);
+      --warning-border: rgba(214, 181, 117, 0.35);
+      --warning-text: #E5C88A;
+    }
     html, body {
       height: 100%;
       height: 100dvh;
       margin: 0;
       padding: 0;
-      background-color: #080B10;
+      background-color: var(--bg-top);
+      background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bottom) 100%);
+      color: var(--text-main);
       overflow: hidden;
       overscroll-behavior: none;
       touch-action: manipulation;
@@ -104,6 +121,12 @@ if (fs.existsSync(indexPath)) {
       `<style id="expo-reset">${viewportStyles}</style>`
     );
   }
+
+  // Update generated theme-color meta tag to Alpine Frost top color
+  html = html.replace(
+    /<meta name="theme-color" content="[^"]*"\s*\/?>/,
+    '<meta name="theme-color" content="#0E1722" />'
+  );
 
   // Ensure Apple PWA & SEO / Google Search Console meta tags
   if (!html.includes('apple-mobile-web-app-capable')) {

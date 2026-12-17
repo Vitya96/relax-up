@@ -12,11 +12,11 @@ export const BREATHING_PATTERNS: BreathingPattern[] = [
     phases: [], // Handled by useWimHofEngine state machine
     theme: {
       id: 'ice-fire',
-      name: 'Аврора та Обсидіан',
-      accent: '#5EEAD4', // Radiant Aurora Teal
-      accentGlow: 'rgba(94, 234, 212, 0.25)',
-      badgeBg: 'rgba(94, 234, 212, 0.10)',
-      badgeText: '#8AE3C3',
+      name: 'Альпійський мороз',
+      accent: '#88C0D0', // Glacier Ice
+      accentGlow: 'rgba(136, 192, 208, 0.35)',
+      badgeBg: 'rgba(136, 192, 208, 0.12)',
+      badgeText: '#A3D5E4',
     },
   },
   {
@@ -56,10 +56,10 @@ export const BREATHING_PATTERNS: BreathingPattern[] = [
     theme: {
       id: 'deep-forest',
       name: 'Фокус і баланс',
-      accent: '#8AE3C3', // Soft Aurora Mint
-      accentGlow: 'rgba(138, 227, 195, 0.25)',
-      badgeBg: 'rgba(138, 227, 195, 0.10)',
-      badgeText: '#8AE3C3',
+      accent: '#A3D5E4', // Alpine Frost
+      accentGlow: 'rgba(136, 192, 208, 0.30)',
+      badgeBg: 'rgba(136, 192, 208, 0.12)',
+      badgeText: '#88C0D0',
     },
   },
   {
@@ -92,11 +92,11 @@ export const BREATHING_PATTERNS: BreathingPattern[] = [
     ],
     theme: {
       id: 'twilight-calm',
-      name: 'Нічний спокій',
-      accent: '#E8D5B5', // Warm Champagne Gold
-      accentGlow: 'rgba(232, 213, 181, 0.24)',
-      badgeBg: 'rgba(232, 213, 181, 0.12)',
-      badgeText: '#E8D5B5',
+      name: 'Світанок у горах',
+      accent: '#E5C88A', // Dawn Gold
+      accentGlow: 'rgba(214, 181, 117, 0.24)',
+      badgeBg: 'rgba(214, 181, 117, 0.10)',
+      badgeText: '#E5C88A',
     },
   },
   {
@@ -123,11 +123,11 @@ export const BREATHING_PATTERNS: BreathingPattern[] = [
     ],
     theme: {
       id: 'morning-mist',
-      name: 'Глибоке заспокоєння',
-      accent: '#8AE3C3',
-      accentGlow: 'rgba(138, 227, 195, 0.22)',
-      badgeBg: 'rgba(138, 227, 195, 0.10)',
-      badgeText: '#8AE3C3',
+      name: 'Гірський туман',
+      accent: '#88C0D0',
+      accentGlow: 'rgba(136, 192, 208, 0.30)',
+      badgeBg: 'rgba(136, 192, 208, 0.12)',
+      badgeText: '#A3D5E4',
     },
   },
 ];

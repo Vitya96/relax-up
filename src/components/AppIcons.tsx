@@ -14,7 +14,7 @@ interface ToggleIconProps extends IconProps {
 /** Minimalist flowing wind / inhale wave icon for "Вдихнути зараз" */
 export const WindWaveIcon: React.FC<IconProps> = ({
   size = 18,
-  color = '#8AE3C3',
+  color = '#A3D5E4',
   strokeWidth = 2,
 }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
@@ -69,7 +69,7 @@ export const RestartCircleIcon: React.FC<IconProps> = ({
 /** Phone-vibration / pulse wave icon for header haptics toggle */
 export const HapticPulseIcon: React.FC<ToggleIconProps> = ({
   size = 16,
-  color = '#8AE3C3',
+  color = '#88C0D0',
   strokeWidth = 2,
   enabled = true,
 }) => (
@@ -117,7 +117,7 @@ export const HapticPulseIcon: React.FC<ToggleIconProps> = ({
 /** Microphone icon for header Voice Guide toggle */
 export const MicIcon: React.FC<ToggleIconProps> = ({
   size = 14,
-  color = '#8AE3C3',
+  color = '#88C0D0',
   strokeWidth = 2,
   enabled = true,
 }) => (
@@ -166,7 +166,7 @@ export const MicIcon: React.FC<ToggleIconProps> = ({
 /** Speaker icon for volume slider mute toggle */
 export const VolumeIcon: React.FC<ToggleIconProps> = ({
   size = 17,
-  color = '#8AE3C3',
+  color = '#88C0D0',
   strokeWidth = 2,
   enabled = true,
 }) => (
@@ -221,7 +221,7 @@ export const VolumeIcon: React.FC<ToggleIconProps> = ({
 /** Skip forward icon for flank button */
 export const SkipForwardIcon: React.FC<IconProps> = ({
   size = 18,
-  color = '#E8D5B5',
+  color = '#A3D5E4',
   strokeWidth = 2,
 }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
@@ -247,7 +247,7 @@ export const SkipForwardIcon: React.FC<IconProps> = ({
 /** Stacked layers icon for round count chip */
 export const LayersIcon: React.FC<IconProps> = ({
   size = 13,
-  color = '#E8D5B5',
+  color = '#88C0D0',
   strokeWidth = 2,
 }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
@@ -295,7 +295,7 @@ export const ChevronRightIcon: React.FC<IconProps> = ({
 /** Sparkle icon for info/safety pill */
 export const SparklesIcon: React.FC<IconProps> = ({
   size = 13,
-  color = '#FBBF24',
+  color = '#E5C88A',
   strokeWidth = 2,
 }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
@@ -312,7 +312,7 @@ export const SparklesIcon: React.FC<IconProps> = ({
 /** Nature leaf icon for ambient sound toggle */
 export const LeafIcon: React.FC<IconProps> = ({
   size = 18,
-  color = '#8AE3C3',
+  color = '#88C0D0',
   strokeWidth = 2,
 }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">

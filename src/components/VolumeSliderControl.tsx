@@ -96,7 +96,7 @@ export const VolumeSliderControl: React.FC<VolumeSliderControlProps> = ({
             style={{
               width: '100%',
               height: '20px',
-              accentColor: '#8AE3C3',
+              accentColor: '#88C0D0',
               cursor: 'pointer',
               background: 'transparent',
               margin: 0,
@@ -188,8 +188,8 @@ const styles = StyleSheet.create({
     width: 14,
     height: 14,
     borderRadius: 7,
-    backgroundColor: NATURE_THEME.colors.champagneGold,
+    backgroundColor: NATURE_THEME.colors.accentStrong,
     borderWidth: 1.5,
-    borderColor: '#FFFFFF',
+    borderColor: '#ECEFF4',
   },
 });

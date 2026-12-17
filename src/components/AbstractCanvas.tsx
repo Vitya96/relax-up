@@ -11,8 +11,10 @@ import Animated, {
 import Svg, {
   Defs,
   RadialGradient,
+  LinearGradient as SvgLinearGradient,
   Stop,
   Circle,
+  Path,
 } from 'react-native-svg';
 
 const { width, height } = Dimensions.get('window');
@@ -85,52 +87,73 @@ export const AbstractCanvas: React.FC<AbstractCanvasProps> = ({
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      {/* Upper Sapphire/Mint Aura Orb */}
+      {/* Upper Glacier Frost Aura Orb */}
       <Animated.View
         style={[
           styles.auraOrbTop,
           orb1Style,
-          { backgroundColor: '#5EEAD4' },
+          { backgroundColor: '#88C0D0' },
           Platform.OS === 'web' ? ({ filter: 'blur(80px)' } as any) : null,
         ]}
       />
 
-      {/* Lower Champagne Gold Aura Orb */}
+      {/* Lower Morning Frost Mist Orb */}
       <Animated.View
         style={[
           styles.auraOrbBottom,
           orb2Style,
-          { backgroundColor: '#E8D5B5' },
+          { backgroundColor: '#A3D5E4' },
           Platform.OS === 'web' ? ({ filter: 'blur(80px)' } as any) : null,
         ]}
       />
 
-      {/* Subtle Native/Universal Radial Glow Fallback */}
+      {/* Crisp Alpine Horizon Glow & Layered Morning Mountain Silhouettes */}
       <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
         <Defs>
-          <RadialGradient id="darkWellnessGlow" cx="50%" cy="42%" r="60%">
-            <Stop offset="0%" stopColor={accentColor} stopOpacity="0.07" />
-            <Stop offset="55%" stopColor="#0F1726" stopOpacity="0.03" />
-            <Stop offset="100%" stopColor="#080B10" stopOpacity="0" />
+          <RadialGradient id="alpineFrostGlow" cx="50%" cy="40%" r="60%">
+            <Stop offset="0%" stopColor={accentColor} stopOpacity="0.09" />
+            <Stop offset="55%" stopColor="#1D3044" stopOpacity="0.04" />
+            <Stop offset="100%" stopColor="#0E1722" stopOpacity="0" />
           </RadialGradient>
+          <SvgLinearGradient id="mountainFar" x1="0%" y1="0%" x2="0%" y2="100%">
+            <Stop offset="0%" stopColor="#88C0D0" stopOpacity="0.11" />
+            <Stop offset="100%" stopColor="#0E1722" stopOpacity="0" />
+          </SvgLinearGradient>
+          <SvgLinearGradient id="mountainNear" x1="0%" y1="0%" x2="0%" y2="100%">
+            <Stop offset="0%" stopColor="#A3D5E4" stopOpacity="0.08" />
+            <Stop offset="100%" stopColor="#0E1722" stopOpacity="0.22" />
+          </SvgLinearGradient>
         </Defs>
+
         <Circle
           cx={width / 2}
-          cy={height * 0.42}
+          cy={height * 0.4}
           r={width * 0.78}
-          fill="url(#darkWellnessGlow)"
+          fill="url(#alpineFrostGlow)"
+        />
+
+        {/* Far Morning Peaks */}
+        <Path
+          d={`M 0 ${height * 0.8} L ${width * 0.18} ${height * 0.67} L ${width * 0.36} ${height * 0.74} L ${width * 0.56} ${height * 0.63} L ${width * 0.78} ${height * 0.72} L ${width} ${height * 0.66} L ${width} ${height} L 0 ${height} Z`}
+          fill="url(#mountainFar)"
+        />
+
+        {/* Near Alpine Ridge */}
+        <Path
+          d={`M 0 ${height * 0.86} L ${width * 0.25} ${height * 0.74} L ${width * 0.46} ${height * 0.82} L ${width * 0.72} ${height * 0.71} L ${width} ${height * 0.81} L ${width} ${height} L 0 ${height} Z`}
+          fill="url(#mountainNear)"
         />
       </Svg>
 
-      {/* Delicate Minimalist Starlight Dust */}
+      {/* Delicate Falling Ice Crystals / Alpine Starlight */}
       <Animated.View style={[StyleSheet.absoluteFill, dustStyle]}>
         <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
           {[
-            { x: width * 0.16, y: height * 0.24, r: 1.5, color: '#E8D5B5' },
-            { x: width * 0.84, y: height * 0.19, r: 1.8, color: '#8AE3C3' },
-            { x: width * 0.24, y: height * 0.56, r: 1.3, color: '#F7F8FA' },
-            { x: width * 0.78, y: height * 0.62, r: 1.6, color: '#E8D5B5' },
-            { x: width * 0.52, y: height * 0.14, r: 1.2, color: '#8AE3C3' },
+            { x: width * 0.16, y: height * 0.24, r: 1.5, color: '#A3D5E4' },
+            { x: width * 0.84, y: height * 0.19, r: 1.8, color: '#88C0D0' },
+            { x: width * 0.24, y: height * 0.56, r: 1.3, color: '#ECEFF4' },
+            { x: width * 0.78, y: height * 0.62, r: 1.6, color: '#E5C88A' },
+            { x: width * 0.52, y: height * 0.14, r: 1.2, color: '#ECEFF4' },
           ].map((dot, idx) => (
             <Circle
               key={idx}

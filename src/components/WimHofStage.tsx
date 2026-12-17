@@ -82,9 +82,9 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
     resetSession,
   } = useWimHofEngine();
 
-  const accent = currentPattern.theme.accent || NATURE_THEME.colors.radiantTeal;
+  const accent = currentPattern.theme.accent || NATURE_THEME.colors.accent;
   const accentGlow =
-    currentPattern.theme.accentGlow || 'rgba(94, 234, 212, 0.25)';
+    currentPattern.theme.accentGlow || NATURE_THEME.colors.accentGlow;
 
   const handlePatternChange = (p: BreathingPattern) => {
     if (p.id === currentPattern.id) return;
@@ -333,14 +333,14 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
                 styles.skipRetentionButton,
                 Platform.OS === 'web'
                   ? ({
-                      boxShadow: '0 0 28px rgba(138, 227, 195, 0.24)',
+                      boxShadow: '0 0 28px rgba(136, 192, 208, 0.32)',
                       backdropFilter: 'blur(18px)',
                       WebkitBackdropFilter: 'blur(18px)',
                     } as any)
                   : null,
               ]}
             >
-              <WindWaveIcon size={18} strokeWidth={2} color="#8AE3C3" />
+              <WindWaveIcon size={18} strokeWidth={2} color="#A3D5E4" />
               <Text style={styles.skipRetentionText}>Вдихнути зараз</Text>
             </TouchableOpacity>
 
@@ -354,7 +354,7 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
               <RestartCircleIcon
                 size={18}
                 strokeWidth={2}
-                color="rgba(255, 255, 255, 0.7)"
+                color="rgba(236, 239, 244, 0.72)"
               />
               <Text style={styles.restartRoundText}>Почати раунд заново</Text>
             </TouchableOpacity>
@@ -381,14 +381,14 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
                 styles.jewelPillButton,
                 Platform.OS === 'web'
                   ? ({
-                      boxShadow: '0 0 32px rgba(94, 234, 212, 0.24)',
+                      boxShadow: '0 0 30px rgba(136, 192, 208, 0.30)',
                       backdropFilter: 'blur(16px)',
                     } as any)
                   : null,
               ]}
             >
               <LinearGradient
-                colors={['rgba(94, 234, 212, 0.22)', 'rgba(19, 78, 74, 0.48)']}
+                colors={['rgba(163, 213, 228, 0.24)', 'rgba(22, 50, 74, 0.65)']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={styles.jewelPillGradient}
@@ -426,7 +426,7 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
                 Platform.OS === 'web'
                   ? ({
                       boxShadow:
-                        '0 0 36px rgba(138, 227, 195, 0.26), 0 0 18px rgba(232, 213, 181, 0.18)',
+                        '0 0 34px rgba(136, 192, 208, 0.32), 0 0 16px rgba(163, 213, 228, 0.20)',
                       backdropFilter: 'blur(20px)',
                       WebkitBackdropFilter: 'blur(20px)',
                     } as any)
@@ -436,9 +436,9 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
             >
               <LinearGradient
                 colors={[
-                  'rgba(232, 213, 181, 0.16)',
-                  'rgba(19, 78, 74, 0.38)',
-                  'rgba(138, 227, 195, 0.10)',
+                  'rgba(163, 213, 228, 0.20)',
+                  'rgba(29, 48, 68, 0.56)',
+                  'rgba(136, 192, 208, 0.14)',
                 ]}
                 start={{ x: 0.2, y: 0 }}
                 end={{ x: 0.8, y: 1 }}
@@ -453,7 +453,7 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
                       y1="6.5"
                       x2="10"
                       y2="21.5"
-                      stroke="#F7F8FA"
+                      stroke="#ECEFF4"
                       strokeWidth="2"
                       strokeLinecap="round"
                     />
@@ -462,7 +462,7 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
                       y1="6.5"
                       x2="18"
                       y2="21.5"
-                      stroke="#F7F8FA"
+                      stroke="#ECEFF4"
                       strokeWidth="2"
                       strokeLinecap="round"
                     />
@@ -470,8 +470,8 @@ export const WimHofStage: React.FC<WimHofStageProps> = ({
                 ) : (
                   <Polygon
                     points="9.5,6 22,14 9.5,22"
-                    fill="rgba(247, 248, 250, 0.14)"
-                    stroke="#F7F8FA"
+                    fill="rgba(236, 239, 244, 0.14)"
+                    stroke="#ECEFF4"
                     strokeWidth="1.8"
                     strokeLinejoin="round"
                   />
@@ -661,21 +661,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: NATURE_THEME.radius.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.10)',
+    borderColor: 'rgba(136, 192, 208, 0.18)',
   },
   retentionTargetPillActive: {
-    backgroundColor: 'rgba(232, 213, 181, 0.12)',
-    borderColor: NATURE_THEME.colors.champagneGold,
+    backgroundColor: 'rgba(136, 192, 208, 0.14)',
+    borderColor: '#88C0D0',
   },
   retentionTargetText: {
     fontSize: 11.5,
     fontWeight: '500',
-    color: 'rgba(255, 255, 255, 0.6)',
+    color: 'rgba(236, 239, 244, 0.65)',
   },
   retentionTargetTextActive: {
-    color: NATURE_THEME.colors.champagneGold,
+    color: '#A3D5E4',
     fontWeight: '700',
   },
   actionContainer: {
@@ -715,10 +715,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: 'rgba(232, 213, 181, 0.35)',
-    shadowColor: '#8AE3C3',
+    borderColor: 'rgba(136, 192, 208, 0.35)',
+    shadowColor: '#88C0D0',
     shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.35,
     shadowRadius: 22,
     elevation: 10,
   },
@@ -729,10 +729,10 @@ const styles = StyleSheet.create({
     borderRadius: NATURE_THEME.radius.pill,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: 'rgba(232, 213, 181, 0.45)',
-    shadowColor: '#E8D5B5',
+    borderColor: 'rgba(136, 192, 208, 0.45)',
+    shadowColor: '#88C0D0',
     shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.28,
     shadowRadius: 16,
     elevation: 8,
   },
@@ -744,7 +744,7 @@ const styles = StyleSheet.create({
   jewelPillText: {
     fontSize: 14.5,
     fontWeight: '700',
-    color: '#F7F8FA',
+    color: '#ECEFF4',
     letterSpacing: 0.5,
   },
   retentionControlsColumn: {
@@ -763,19 +763,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 10,
     paddingHorizontal: 26,
-    backgroundColor: 'rgba(138, 227, 195, 0.14)',
+    backgroundColor: 'rgba(136, 192, 208, 0.14)',
     borderWidth: 1,
-    borderColor: 'rgba(138, 227, 195, 0.45)',
-    shadowColor: '#8AE3C3',
+    borderColor: 'rgba(136, 192, 208, 0.45)',
+    shadowColor: '#88C0D0',
     shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.26,
+    shadowOpacity: 0.32,
     shadowRadius: 16,
     elevation: 8,
   },
   skipRetentionText: {
     fontSize: 15.5,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: '#ECEFF4',
     letterSpacing: 0.4,
   },
   restartRoundButton: {
@@ -786,14 +786,14 @@ const styles = StyleSheet.create({
     height: 40,
     paddingHorizontal: 16,
     borderRadius: 999,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
+    borderColor: 'rgba(136, 192, 208, 0.18)',
   },
   restartRoundText: {
     fontSize: 12.5,
     fontWeight: '600',
-    color: 'rgba(255, 255, 255, 0.78)',
+    color: 'rgba(236, 239, 244, 0.72)',
     letterSpacing: 0.2,
   },
   bottomSection: {
@@ -812,9 +812,9 @@ const styles = StyleSheet.create({
   amberAlertPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: NATURE_THEME.colors.amberBg,
+    backgroundColor: NATURE_THEME.colors.warningBg,
     borderWidth: 1,
-    borderColor: 'rgba(251, 191, 36, 0.20)',
+    borderColor: NATURE_THEME.colors.warningBorder,
     borderRadius: 10,
     paddingHorizontal: 8,
     paddingVertical: 5,
@@ -823,7 +823,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 10,
     fontWeight: '500',
-    color: NATURE_THEME.colors.softAmber,
+    color: NATURE_THEME.colors.warningText,
     lineHeight: 13.5,
   },
   historyRow: {

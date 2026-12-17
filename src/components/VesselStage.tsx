@@ -64,11 +64,11 @@ const SpeakingWaveIndicator: React.FC<SpeakingWaveProps> = ({ active }) => {
 
   return (
     <View style={waveStyles.row}>
-      <Animated.View style={[waveStyles.bar, s1, { backgroundColor: '#E8D5B5' }]} />
-      <Animated.View style={[waveStyles.bar, s2, { backgroundColor: '#8AE3C3' }]} />
-      <Animated.View style={[waveStyles.bar, s3, { backgroundColor: '#F7F8FA' }]} />
-      <Animated.View style={[waveStyles.bar, s4, { backgroundColor: '#8AE3C3' }]} />
-      <Animated.View style={[waveStyles.bar, s5, { backgroundColor: '#E8D5B5' }]} />
+      <Animated.View style={[waveStyles.bar, s1, { backgroundColor: '#A3D5E4' }]} />
+      <Animated.View style={[waveStyles.bar, s2, { backgroundColor: '#88C0D0' }]} />
+      <Animated.View style={[waveStyles.bar, s3, { backgroundColor: '#ECEFF4' }]} />
+      <Animated.View style={[waveStyles.bar, s4, { backgroundColor: '#88C0D0' }]} />
+      <Animated.View style={[waveStyles.bar, s5, { backgroundColor: '#A3D5E4' }]} />
     </View>
   );
 };
@@ -187,8 +187,8 @@ export const VesselStage: React.FC<VesselStageProps> = ({
   const resolvedLiquidColors: [string, string, string] =
     liquidColors ||
     (isRecovery
-      ? ['#FDE68A', '#D97706', '#451A03']
-      : ['#5EEAD4', '#0F766E', '#134E4A']);
+      ? ['#E5C88A', '#5E81AC', '#16324A']
+      : ['#A3D5E4', '#3B6E8C', '#16324A']);
 
   return (
     <View style={styles.wrapper} pointerEvents="none">
@@ -200,11 +200,11 @@ export const VesselStage: React.FC<VesselStageProps> = ({
           auraStyle,
           {
             backgroundColor: isRecovery
-              ? 'rgba(232, 213, 181, 0.25)'
+              ? 'rgba(229, 200, 138, 0.24)'
               : isSpeaking
-              ? 'rgba(232, 213, 181, 0.22)'
+              ? 'rgba(136, 192, 208, 0.26)'
               : accentGlow,
-            shadowColor: isRecovery || isSpeaking ? '#E8D5B5' : accentColor,
+            shadowColor: isRecovery ? '#E5C88A' : isSpeaking ? '#88C0D0' : accentColor,
           },
           Platform.OS === 'web' ? ({ filter: 'blur(26px)' } as any) : null,
         ]}
@@ -233,20 +233,20 @@ export const VesselStage: React.FC<VesselStageProps> = ({
             style={StyleSheet.absoluteFill}
           />
 
-          {/* Radiant Champagne-Mint Meniscus Surface Crest */}
+          {/* Radiant Glacial Frost Meniscus Surface Crest */}
           <Animated.View style={[styles.meniscusCrest, meniscusStyle]}>
             <LinearGradient
               colors={
                 isRecovery
-                  ? ['#FDE68A', '#E8D5B5']
-                  : ['#E8D5B5', '#8AE3C3', '#5EEAD4']
+                  ? ['#E5C88A', '#ECEFF4']
+                  : ['#ECEFF4', '#A3D5E4', '#88C0D0']
               }
               start={{ x: 0, y: 0.5 }}
               end={{ x: 1, y: 0.5 }}
               style={[
                 styles.meniscusGlowBar,
                 {
-                  shadowColor: isRecovery ? '#FDE68A' : '#8AE3C3',
+                  shadowColor: isRecovery ? '#E5C88A' : '#A3D5E4',
                 },
               ]}
             />
@@ -259,8 +259,8 @@ export const VesselStage: React.FC<VesselStageProps> = ({
             styles.retentionCore,
             retentionCoreStyle,
             {
-              backgroundColor: 'rgba(232, 213, 181, 0.22)',
-              shadowColor: '#E8D5B5',
+              backgroundColor: 'rgba(136, 192, 208, 0.24)',
+              shadowColor: '#88C0D0',
             },
             Platform.OS === 'web' ? ({ filter: 'blur(18px)' } as any) : null,
           ]}
@@ -296,10 +296,10 @@ export const VesselStage: React.FC<VesselStageProps> = ({
               styles.phaseLabel,
               {
                 color: isRecovery
-                  ? '#FDE68A'
+                  ? '#E5C88A'
                   : isRetention || isSpeaking
-                  ? NATURE_THEME.colors.champagneGold
-                  : 'rgba(255, 255, 255, 0.65)',
+                  ? '#A3D5E4'
+                  : 'rgba(236, 239, 244, 0.70)',
               },
             ]}
           >
@@ -339,15 +339,15 @@ const styles = StyleSheet.create({
     width: VESSEL_WIDTH,
     height: VESSEL_HEIGHT,
     borderRadius: VESSEL_RADIUS,
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
     borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.18)',
+    borderColor: 'rgba(136, 192, 208, 0.28)',
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000000',
+    shadowColor: '#0E1722',
     shadowOffset: { width: 0, height: 14 },
-    shadowOpacity: 0.45,
+    shadowOpacity: 0.5,
     shadowRadius: 28,
     elevation: 12,
   },
@@ -423,8 +423,8 @@ const styles = StyleSheet.create({
   retentionTimerGlow: {
     fontSize: 38,
     fontWeight: '400',
-    color: '#F7F8FA',
-    textShadowColor: 'rgba(232, 213, 181, 0.45)',
+    color: '#ECEFF4',
+    textShadowColor: 'rgba(136, 192, 208, 0.50)',
     textShadowOffset: { width: 0, height: 0 },
     textShadowRadius: 16,
   },

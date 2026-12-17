@@ -140,7 +140,7 @@ export default function App() {
       upsertMeta('apple-mobile-web-app-status-bar-style', 'black-translucent');
       upsertMeta('apple-mobile-web-app-title', 'RelaxUp');
       upsertMeta('mobile-web-app-capable', 'yes');
-      upsertMeta('theme-color', '#080B10');
+      upsertMeta('theme-color', '#0E1722');
     }
   }, []);
 
@@ -230,7 +230,7 @@ export default function App() {
                     hapticsEnabled && styles.hapticPillActive,
                     hapticsEnabled && Platform.OS === 'web'
                       ? ({
-                          boxShadow: '0 0 16px rgba(138, 227, 195, 0.24)',
+                          boxShadow: '0 0 18px rgba(136, 192, 208, 0.32)',
                         } as any)
                       : null,
                   ]}
@@ -365,8 +365,8 @@ const styles = StyleSheet.create({
     borderColor: NATURE_THEME.colors.cardBorder,
   },
   topBadgeActive: {
-    borderColor: 'rgba(138, 227, 195, 0.30)',
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    borderColor: 'rgba(136, 192, 208, 0.35)',
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
   },
   topBadgeText: {
     fontSize: 10,
@@ -375,7 +375,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   hapticPillActive: {
-    borderColor: 'rgba(138, 227, 195, 0.42)',
-    backgroundColor: 'rgba(138, 227, 195, 0.10)',
+    borderColor: 'rgba(136, 192, 208, 0.42)',
+    backgroundColor: 'rgba(136, 192, 208, 0.14)',
   },
 });

@@ -71,8 +71,8 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
 
   const vesselLiquidColors: [string, string, string] =
     pattern.id === 'relax-478'
-      ? ['#E8D5B5', '#B7791F', '#451A03']
-      : ['#8AE3C3', '#0F766E', '#134E4A'];
+      ? ['#E5C88A', '#5E81AC', '#16324A']
+      : ['#A3D5E4', '#3B6E8C', '#16324A'];
 
   return (
     <View style={styles.container}>
@@ -183,7 +183,7 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
             Platform.OS === 'web'
               ? ({
                   boxShadow:
-                    '0 0 36px rgba(138, 227, 195, 0.26), 0 0 18px rgba(232, 213, 181, 0.18)',
+                    '0 0 34px rgba(136, 192, 208, 0.32), 0 0 16px rgba(163, 213, 228, 0.20)',
                   backdropFilter: 'blur(20px)',
                   WebkitBackdropFilter: 'blur(20px)',
                 } as any)
@@ -193,9 +193,9 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
         >
           <LinearGradient
             colors={[
-              'rgba(232, 213, 181, 0.16)',
-              'rgba(19, 78, 74, 0.38)',
-              'rgba(138, 227, 195, 0.10)',
+              'rgba(163, 213, 228, 0.20)',
+              'rgba(29, 48, 68, 0.56)',
+              'rgba(136, 192, 208, 0.14)',
             ]}
             start={{ x: 0.2, y: 0 }}
             end={{ x: 0.8, y: 1 }}
@@ -210,7 +210,7 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
                   y1="6.5"
                   x2="10"
                   y2="21.5"
-                  stroke="#F7F8FA"
+                  stroke="#ECEFF4"
                   strokeWidth="2"
                   strokeLinecap="round"
                 />
@@ -219,7 +219,7 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
                   y1="6.5"
                   x2="18"
                   y2="21.5"
-                  stroke="#F7F8FA"
+                  stroke="#ECEFF4"
                   strokeWidth="2"
                   strokeLinecap="round"
                 />
@@ -227,8 +227,8 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
             ) : (
               <Polygon
                 points="9.5,6 22,14 9.5,22"
-                fill="rgba(247, 248, 250, 0.14)"
-                stroke="#F7F8FA"
+                fill="rgba(236, 239, 244, 0.14)"
+                stroke="#ECEFF4"
                 strokeWidth="1.8"
                 strokeLinejoin="round"
               />
@@ -242,8 +242,8 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
           style={[
             styles.actionButton,
             ambientEnabled && {
-              borderColor: 'rgba(138, 227, 195, 0.35)',
-              backgroundColor: 'rgba(138, 227, 195, 0.08)',
+              borderColor: 'rgba(136, 192, 208, 0.35)',
+              backgroundColor: 'rgba(136, 192, 208, 0.10)',
             },
           ]}
           accessibilityLabel="Перемкнути фоновий звук"
@@ -399,10 +399,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: 'rgba(232, 213, 181, 0.35)',
-    shadowColor: '#8AE3C3',
+    borderColor: 'rgba(136, 192, 208, 0.35)',
+    shadowColor: '#88C0D0',
     shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.35,
     shadowRadius: 22,
     elevation: 10,
   },

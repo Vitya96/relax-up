@@ -109,7 +109,7 @@ export const SessionResultModal: React.FC<SessionResultModalProps> = ({
         >
           <View style={styles.iconCircle}>
             <LinearGradient
-              colors={['rgba(232, 213, 181, 0.28)', 'rgba(19, 78, 74, 0.55)']}
+              colors={['rgba(163, 213, 228, 0.30)', 'rgba(22, 50, 74, 0.65)']}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={StyleSheet.absoluteFill}
@@ -117,7 +117,7 @@ export const SessionResultModal: React.FC<SessionResultModalProps> = ({
             <Svg width={26} height={26} viewBox="0 0 24 24" fill="none">
               <Path
                 d="M12 2L14.8 8.6L22 9.3L16.5 14L18.2 21L12 17.3L5.8 21L7.5 14L2 9.3L9.2 8.6L12 2Z"
-                fill="#E8D5B5"
+                fill="#E5C88A"
               />
             </Svg>
           </View>
@@ -152,13 +152,13 @@ export const SessionResultModal: React.FC<SessionResultModalProps> = ({
               styles.shareButton,
               Platform.OS === 'web'
                 ? ({
-                    boxShadow: '0 0 30px rgba(94, 234, 212, 0.22)',
+                    boxShadow: '0 0 30px rgba(136, 192, 208, 0.28)',
                   } as any)
                 : null,
             ]}
           >
             <LinearGradient
-              colors={['rgba(94, 234, 212, 0.25)', 'rgba(19, 78, 74, 0.72)']}
+              colors={['rgba(136, 192, 208, 0.26)', 'rgba(22, 50, 74, 0.78)']}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={styles.shareGradient}
@@ -170,15 +170,15 @@ export const SessionResultModal: React.FC<SessionResultModalProps> = ({
                 fill="none"
                 style={{ marginRight: 8 }}
               >
-                <Circle cx="18" cy="5" r="3" stroke="#F7F8FA" strokeWidth="1.9" />
-                <Circle cx="6" cy="12" r="3" stroke="#F7F8FA" strokeWidth="1.9" />
-                <Circle cx="18" cy="19" r="3" stroke="#F7F8FA" strokeWidth="1.9" />
+                <Circle cx="18" cy="5" r="3" stroke="#ECEFF4" strokeWidth="1.9" />
+                <Circle cx="6" cy="12" r="3" stroke="#ECEFF4" strokeWidth="1.9" />
+                <Circle cx="18" cy="19" r="3" stroke="#ECEFF4" strokeWidth="1.9" />
                 <Line
                   x1="8.59"
                   y1="13.51"
                   x2="15.42"
                   y2="17.49"
-                  stroke="#F7F8FA"
+                  stroke="#ECEFF4"
                   strokeWidth="1.9"
                 />
                 <Line
@@ -186,7 +186,7 @@ export const SessionResultModal: React.FC<SessionResultModalProps> = ({
                   y1="6.51"
                   x2="8.59"
                   y2="10.49"
-                  stroke="#F7F8FA"
+                  stroke="#ECEFF4"
                   strokeWidth="1.9"
                 />
               </Svg>
@@ -215,7 +215,7 @@ export const SessionResultModal: React.FC<SessionResultModalProps> = ({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(4, 7, 12, 0.78)',
+    backgroundColor: 'rgba(14, 23, 34, 0.80)',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 20,
@@ -224,15 +224,15 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 360,
     borderRadius: 28,
-    backgroundColor: 'rgba(15, 23, 38, 0.90)',
+    backgroundColor: 'rgba(21, 36, 54, 0.92)',
     borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.14)',
+    borderColor: 'rgba(136, 192, 208, 0.24)',
     paddingHorizontal: 22,
     paddingVertical: 26,
     alignItems: 'center',
-    shadowColor: '#000000',
+    shadowColor: '#0E1722',
     shadowOffset: { width: 0, height: 18 },
-    shadowOpacity: 0.55,
+    shadowOpacity: 0.6,
     shadowRadius: 34,
     elevation: 20,
   },
@@ -244,7 +244,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: 'rgba(232, 213, 181, 0.45)',
+    borderColor: 'rgba(136, 192, 208, 0.40)',
     marginBottom: 14,
   },
   heading: {
@@ -267,9 +267,9 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     paddingHorizontal: 16,
     borderRadius: 18,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
     borderWidth: 1,
-    borderColor: 'rgba(232, 213, 181, 0.28)',
+    borderColor: 'rgba(136, 192, 208, 0.25)',
     alignItems: 'center',
     marginBottom: 14,
   },
@@ -283,7 +283,7 @@ const styles = StyleSheet.create({
   metricValue: {
     fontSize: 32,
     fontWeight: '300',
-    color: '#F7F8FA',
+    color: '#ECEFF4',
     fontVariant: ['tabular-nums'],
     letterSpacing: -0.5,
   },
@@ -322,7 +322,7 @@ const styles = StyleSheet.create({
     borderRadius: NATURE_THEME.radius.pill,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: 'rgba(94, 234, 212, 0.4)',
+    borderColor: 'rgba(136, 192, 208, 0.42)',
     marginBottom: 10,
   },
   shareGradient: {
@@ -334,7 +334,7 @@ const styles = StyleSheet.create({
   shareButtonText: {
     fontSize: 14.5,
     fontWeight: '700',
-    color: '#F7F8FA',
+    color: '#ECEFF4',
     letterSpacing: 0.3,
   },
   restartButton: {

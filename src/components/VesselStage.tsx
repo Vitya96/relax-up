@@ -1,5 +1,12 @@
 import React, { useEffect } from 'react';
-import { View, Text, StyleSheet, Dimensions, Platform } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  Dimensions,
+  Platform,
+  Pressable,
+} from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -102,6 +109,10 @@ interface VesselStageProps {
   phaseLabel: string;
   instructionText?: string;
   liquidColors?: [string, string, string];
+  interactiveHoldEnabled?: boolean;
+  isHoldingVessel?: boolean;
+  onHoldStart?: () => void;
+  onHoldEnd?: () => void;
 }
 
 export const VesselStage: React.FC<VesselStageProps> = ({
@@ -118,6 +129,10 @@ export const VesselStage: React.FC<VesselStageProps> = ({
   phaseLabel,
   instructionText,
   liquidColors,
+  interactiveHoldEnabled = false,
+  isHoldingVessel = false,
+  onHoldStart,
+  onHoldEnd,
 }) => {
   const corePulseScale = useSharedValue(1.0);
   const corePulseOpacity = useSharedValue(0.28);
@@ -190,8 +205,160 @@ export const VesselStage: React.FC<VesselStageProps> = ({
       ? ['#E5C88A', '#5E81AC', '#16324A']
       : ['#A3D5E4', '#3B6E8C', '#16324A']);
 
+  const webPointerHandlers =
+    interactiveHoldEnabled && Platform.OS === 'web'
+      ? ({
+          onPointerDown: (e: any) => {
+            if (typeof e?.preventDefault === 'function') e.preventDefault();
+            try {
+              if (
+                e?.currentTarget &&
+                typeof e.currentTarget.setPointerCapture === 'function' &&
+                e?.pointerId != null
+              ) {
+                e.currentTarget.setPointerCapture(e.pointerId);
+              }
+            } catch {}
+            onHoldStart?.();
+          },
+          onPointerUp: () => onHoldEnd?.(),
+          onPointerCancel: () => onHoldEnd?.(),
+          onPointerLeave: () => onHoldEnd?.(),
+          onContextMenu: (e: any) => {
+            if (typeof e?.preventDefault === 'function') e.preventDefault();
+          },
+        } as any)
+      : {};
+
+  const interactiveWebStyles =
+    interactiveHoldEnabled && Platform.OS === 'web'
+      ? ({
+          userSelect: 'none',
+          WebkitUserSelect: 'none',
+          WebkitTouchCallout: 'none',
+          touchAction: 'none',
+          cursor: 'pointer',
+        } as any)
+      : null;
+
+  const vesselContent = (
+    <View
+      style={[
+        styles.vesselShell,
+        isHoldingVessel && {
+          borderColor: 'rgba(163, 213, 228, 0.58)',
+        },
+        Platform.OS === 'web'
+          ? ({
+              backdropFilter: 'blur(24px)',
+              WebkitBackdropFilter: 'blur(24px)',
+              boxShadow:
+                'inset 0 0 20px rgba(255, 255, 255, 0.05), 0 18px 45px rgba(0, 0, 0, 0.45)',
+            } as any)
+          : null,
+        interactiveWebStyles,
+      ]}
+      {...webPointerHandlers}
+    >
+      {/* Vertical Rising/Sinking Liquid Fill */}
+      <Animated.View
+        pointerEvents="none"
+        style={[styles.liquidContainer, liquidFillStyle]}
+      >
+        <LinearGradient
+          colors={resolvedLiquidColors}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+
+        {/* Radiant Glacial Frost Meniscus Surface Crest */}
+        <Animated.View style={[styles.meniscusCrest, meniscusStyle]}>
+          <LinearGradient
+            colors={
+              isRecovery
+                ? ['#E5C88A', '#ECEFF4']
+                : ['#ECEFF4', '#A3D5E4', '#88C0D0']
+            }
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={[
+              styles.meniscusGlowBar,
+              {
+                shadowColor: isRecovery ? '#E5C88A' : '#A3D5E4',
+              },
+            ]}
+          />
+        </Animated.View>
+      </Animated.View>
+
+      {/* Retention / Voice Instruction Pulsing Core */}
+      <Animated.View
+        style={[
+          styles.retentionCore,
+          retentionCoreStyle,
+          {
+            backgroundColor: 'rgba(136, 192, 208, 0.24)',
+            shadowColor: '#88C0D0',
+          },
+          Platform.OS === 'web' ? ({ filter: 'blur(18px)' } as any) : null,
+        ]}
+        pointerEvents="none"
+      />
+
+      {/* Delicate Cylindrical Glass Edge Reflections */}
+      <View style={styles.glassHighlight} pointerEvents="none" />
+      <View style={styles.glassRightEdge} pointerEvents="none" />
+
+      {/* Sleek Centered Typography & Voice Wave Inside Glass */}
+      <View style={styles.hudContent} pointerEvents="none">
+        {isSpeaking ? (
+          <SpeakingWaveIndicator active={isSpeaking} />
+        ) : (
+          <Animated.View style={animatedCounterStyle}>
+            <Text
+              style={[
+                styles.primaryValue,
+                isRetention && styles.retentionTimerGlow,
+              ]}
+            >
+              {primaryText}
+              {secondaryText ? (
+                <Text style={styles.secondaryValue}>{secondaryText}</Text>
+              ) : null}
+            </Text>
+          </Animated.View>
+        )}
+
+        <Text
+          style={[
+            styles.phaseLabel,
+            {
+              color: isRecovery
+                ? '#E5C88A'
+                : isRetention || isSpeaking
+                ? '#A3D5E4'
+                : 'rgba(236, 239, 244, 0.70)',
+            },
+          ]}
+        >
+          {phaseLabel}
+        </Text>
+
+        {instructionText ? (
+          <Text style={styles.instructionText} numberOfLines={2}>
+            {instructionText}
+          </Text>
+        ) : null}
+      </View>
+    </View>
+  );
+
   return (
-    <View style={styles.wrapper} pointerEvents="none">
+    <View
+      style={[styles.wrapper, interactiveWebStyles]}
+      pointerEvents={interactiveHoldEnabled ? 'auto' : 'none'}
+    >
       {/* Subtle Ambient Aura behind the luxury capsule */}
       <Animated.View
         pointerEvents="none"
@@ -211,108 +378,18 @@ export const VesselStage: React.FC<VesselStageProps> = ({
       />
 
       {/* High-End Frosted Glass Perfume / Meditation Capsule */}
-      <View
-        style={[
-          styles.vesselShell,
-          Platform.OS === 'web'
-            ? ({
-                backdropFilter: 'blur(24px)',
-                WebkitBackdropFilter: 'blur(24px)',
-                boxShadow:
-                  'inset 0 0 20px rgba(255, 255, 255, 0.05), 0 18px 45px rgba(0, 0, 0, 0.45)',
-              } as any)
-            : null,
-        ]}
-      >
-        {/* Vertical Rising/Sinking Liquid Fill */}
-        <Animated.View style={[styles.liquidContainer, liquidFillStyle]}>
-          <LinearGradient
-            colors={resolvedLiquidColors}
-            start={{ x: 0.5, y: 0 }}
-            end={{ x: 0.5, y: 1 }}
-            style={StyleSheet.absoluteFill}
-          />
-
-          {/* Radiant Glacial Frost Meniscus Surface Crest */}
-          <Animated.View style={[styles.meniscusCrest, meniscusStyle]}>
-            <LinearGradient
-              colors={
-                isRecovery
-                  ? ['#E5C88A', '#ECEFF4']
-                  : ['#ECEFF4', '#A3D5E4', '#88C0D0']
-              }
-              start={{ x: 0, y: 0.5 }}
-              end={{ x: 1, y: 0.5 }}
-              style={[
-                styles.meniscusGlowBar,
-                {
-                  shadowColor: isRecovery ? '#E5C88A' : '#A3D5E4',
-                },
-              ]}
-            />
-          </Animated.View>
-        </Animated.View>
-
-        {/* Retention / Voice Instruction Pulsing Core */}
-        <Animated.View
-          style={[
-            styles.retentionCore,
-            retentionCoreStyle,
-            {
-              backgroundColor: 'rgba(136, 192, 208, 0.24)',
-              shadowColor: '#88C0D0',
-            },
-            Platform.OS === 'web' ? ({ filter: 'blur(18px)' } as any) : null,
-          ]}
-          pointerEvents="none"
-        />
-
-        {/* Delicate Cylindrical Glass Edge Reflections */}
-        <View style={styles.glassHighlight} pointerEvents="none" />
-        <View style={styles.glassRightEdge} pointerEvents="none" />
-
-        {/* Sleek Centered Typography & Voice Wave Inside Glass */}
-        <View style={styles.hudContent} pointerEvents="none">
-          {isSpeaking ? (
-            <SpeakingWaveIndicator active={isSpeaking} />
-          ) : (
-            <Animated.View style={animatedCounterStyle}>
-              <Text
-                style={[
-                  styles.primaryValue,
-                  isRetention && styles.retentionTimerGlow,
-                ]}
-              >
-                {primaryText}
-                {secondaryText ? (
-                  <Text style={styles.secondaryValue}>{secondaryText}</Text>
-                ) : null}
-              </Text>
-            </Animated.View>
-          )}
-
-          <Text
-            style={[
-              styles.phaseLabel,
-              {
-                color: isRecovery
-                  ? '#E5C88A'
-                  : isRetention || isSpeaking
-                  ? '#A3D5E4'
-                  : 'rgba(236, 239, 244, 0.70)',
-              },
-            ]}
-          >
-            {phaseLabel}
-          </Text>
-
-          {instructionText ? (
-            <Text style={styles.instructionText} numberOfLines={2}>
-              {instructionText}
-            </Text>
-          ) : null}
-        </View>
-      </View>
+      {interactiveHoldEnabled && Platform.OS !== 'web' ? (
+        <Pressable
+          onPressIn={() => onHoldStart?.()}
+          onPressOut={() => onHoldEnd?.()}
+          accessibilityRole="button"
+          accessibilityLabel="Затисни для вдиху"
+        >
+          {vesselContent}
+        </Pressable>
+      ) : (
+        vesselContent
+      )}
     </View>
   );
 };

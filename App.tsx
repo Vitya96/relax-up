@@ -16,9 +16,16 @@ import { DEFAULT_PATTERN } from './src/constants/patterns';
 import { BreathingPattern, BreathPhase } from './src/types/breathing';
 import { NATURE_THEME } from './src/constants/theme';
 import { useBreathingEngine } from './src/hooks/useBreathingEngine';
+import {
+  useInteractiveHoldEngine,
+  isInteractiveEligiblePattern,
+} from './src/hooks/useInteractiveHoldEngine';
 import { useSoundEngine } from './src/hooks/useSoundEngine';
 import { AbstractCanvas } from './src/components/AbstractCanvas';
-import { BreathingStage } from './src/components/BreathingStage';
+import {
+  BreathingStage,
+  BreathingInteractionMode,
+} from './src/components/BreathingStage';
 import { WimHofStage } from './src/components/WimHofStage';
 import { audioPlayer } from './src/utils/audioPlayer';
 import { voiceGuide } from './src/utils/voiceGuide';
@@ -30,6 +37,8 @@ export default function App() {
 
   const [pattern, setPattern] = useState<BreathingPattern>(DEFAULT_PATTERN);
   const [hapticsEnabled, setHapticsEnabled] = useState<boolean>(true);
+  const [interactionMode, setInteractionMode] =
+    useState<BreathingInteractionMode>('auto');
 
   const {
     soundEnabled,
@@ -85,13 +94,52 @@ export default function App() {
     onSessionComplete: handleSessionComplete,
   });
 
+  const {
+    interactivePhase,
+    secondsLeft: interactiveSecondsLeft,
+    cycleCount: interactiveCycleCount,
+    hasCompletedCycle: interactiveHasCompletedCycle,
+    releasedEarlyNotice: interactiveReleasedEarly,
+    liquidLevel: interactiveLiquidLevel,
+    glowOpacity: interactiveGlowOpacity,
+    isInteractiveActive,
+    handleHoldStart: handleInteractiveHoldStart,
+    handleHoldEnd: handleInteractiveHoldEnd,
+    resetInteractive,
+  } = useInteractiveHoldEngine(pattern);
+
   useEffect(() => {
     if (pattern.id === 'wim-hof') {
       syncAmbientPlayback(false);
+    } else if (
+      interactionMode === 'interactive' &&
+      isInteractiveEligiblePattern(pattern.id)
+    ) {
+      syncAmbientPlayback(isInteractiveActive);
     } else {
       syncAmbientPlayback(isActive || isIntroSpeaking);
     }
-  }, [isActive, isIntroSpeaking, pattern.id, syncAmbientPlayback]);
+  }, [
+    interactionMode,
+    isActive,
+    isInteractiveActive,
+    isIntroSpeaking,
+    pattern.id,
+    syncAmbientPlayback,
+  ]);
+
+  const handleChangeInteractionMode = useCallback(
+    (nextMode: BreathingInteractionMode) => {
+      voiceGuide.stop();
+      audioPlayer.stopActiveBreath();
+      audioPlayer.stopAllChimesAndBell();
+      audioPlayer.stopAmbient();
+      resetSession();
+      resetInteractive();
+      setInteractionMode(nextMode);
+    },
+    [resetInteractive, resetSession]
+  );
 
   const handleResetStandard = useCallback(() => {
     voiceGuide.stop();
@@ -111,10 +159,12 @@ export default function App() {
       audioPlayer.stopActiveBreath();
       audioPlayer.stopAllChimesAndBell();
       audioPlayer.stopAmbient();
+      setInteractionMode('auto');
+      resetInteractive();
       setPattern(newPattern);
       selectPattern(newPattern);
     },
-    [selectPattern]
+    [resetInteractive, selectPattern]
   );
 
   const handleTouchUnlock = useCallback(() => {
@@ -165,7 +215,12 @@ export default function App() {
           <AbstractCanvas
             accentColor={pattern.theme.accent}
             accentGlow={pattern.theme.accentGlow}
-            isActive={isActive || isIntroSpeaking || pattern.id === 'wim-hof'}
+            isActive={
+              isActive ||
+              isIntroSpeaking ||
+              isInteractiveActive ||
+              pattern.id === 'wim-hof'
+            }
           />
 
           <SafeAreaView style={styles.safeArea}>
@@ -299,6 +354,18 @@ export default function App() {
                 soundEnabled={soundEnabled}
                 onChangeAmbientVolume={updateAmbientVolume}
                 onToggleSound={toggleSound}
+                interactionMode={interactionMode}
+                onChangeInteractionMode={handleChangeInteractionMode}
+                interactivePhase={interactivePhase}
+                interactiveSecondsLeft={interactiveSecondsLeft}
+                interactiveCycleCount={interactiveCycleCount}
+                interactiveHasCompletedCycle={interactiveHasCompletedCycle}
+                interactiveReleasedEarly={interactiveReleasedEarly}
+                interactiveLiquidLevel={interactiveLiquidLevel}
+                interactiveGlowOpacity={interactiveGlowOpacity}
+                onInteractiveHoldStart={handleInteractiveHoldStart}
+                onInteractiveHoldEnd={handleInteractiveHoldEnd}
+                onInteractiveReset={resetInteractive}
               />
             )}
           </SafeAreaView>

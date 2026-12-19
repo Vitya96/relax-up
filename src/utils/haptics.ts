@@ -44,6 +44,15 @@ export const safeHaptic = {
     }
   },
 
+  light: async (enabled: boolean = true) => {
+    if (!globalHapticsEnabled || !enabled || Platform.OS === 'web') return;
+    try {
+      await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    } catch {
+      // Graceful fallback
+    }
+  },
+
   completed: async (enabled: boolean = true) => {
     if (!globalHapticsEnabled || !enabled || Platform.OS === 'web') return;
     try {

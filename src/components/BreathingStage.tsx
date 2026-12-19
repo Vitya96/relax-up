@@ -15,8 +15,14 @@ import { BreathingPattern, PhaseConfig } from '../types/breathing';
 import { BREATHING_PATTERNS } from '../constants/patterns';
 import { NATURE_THEME } from '../constants/theme';
 import { safeHaptic } from '../utils/haptics';
+import {
+  InteractiveHoldPhase,
+  isInteractiveEligiblePattern,
+} from '../hooks/useInteractiveHoldEngine';
 import { VesselStage } from './VesselStage';
 import { VolumeSliderControl } from './VolumeSliderControl';
+
+export type BreathingInteractionMode = 'auto' | 'interactive';
 
 interface BreathingStageProps {
   pattern: BreathingPattern;
@@ -36,6 +42,18 @@ interface BreathingStageProps {
   soundEnabled: boolean;
   onChangeAmbientVolume: (vol: number) => void;
   onToggleSound: () => void;
+  interactionMode: BreathingInteractionMode;
+  onChangeInteractionMode: (mode: BreathingInteractionMode) => void;
+  interactivePhase: InteractiveHoldPhase;
+  interactiveSecondsLeft: number;
+  interactiveCycleCount: number;
+  interactiveHasCompletedCycle: boolean;
+  interactiveReleasedEarly: boolean;
+  interactiveLiquidLevel: SharedValue<number>;
+  interactiveGlowOpacity: SharedValue<number>;
+  onInteractiveHoldStart: () => void;
+  onInteractiveHoldEnd: () => void;
+  onInteractiveReset: () => void;
 }
 
 export const BreathingStage: React.FC<BreathingStageProps> = ({
@@ -56,6 +74,18 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
   soundEnabled,
   onChangeAmbientVolume,
   onToggleSound,
+  interactionMode,
+  onChangeInteractionMode,
+  interactivePhase,
+  interactiveSecondsLeft,
+  interactiveCycleCount,
+  interactiveHasCompletedCycle,
+  interactiveReleasedEarly,
+  interactiveLiquidLevel,
+  interactiveGlowOpacity,
+  onInteractiveHoldStart,
+  onInteractiveHoldEnd,
+  onInteractiveReset,
 }) => {
   const accent = pattern.theme.accent;
   const accentGlow = pattern.theme.accentGlow;
@@ -66,13 +96,67 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
     onSelectPattern(p);
   };
 
-  const isHoldEmpty = isActive && currentPhaseConfig?.phase === 'holdOut';
+  const supportsInteractive = isInteractiveEligiblePattern(pattern.id);
+  const isInteractiveMode = supportsInteractive && interactionMode === 'interactive';
+
+  const isHoldEmpty = isInteractiveMode
+    ? interactivePhase === 'holdOut' || interactivePhase === 'holdIn'
+    : isActive && currentPhaseConfig?.phase === 'holdOut';
   const isRunningOrSpeaking = isActive || isIntroSpeaking;
 
   const vesselLiquidColors: [string, string, string] =
     pattern.id === 'relax-478'
       ? ['#E5C88A', '#5E81AC', '#16324A']
       : ['#A3D5E4', '#3B6E8C', '#16324A'];
+
+  let vesselPrimaryText =
+    isIntroSpeaking ? '' : isActive && currentPhaseConfig ? `${phaseSecondsLeft}` : pattern.ratio;
+  let vesselSecondaryText = !isIntroSpeaking && isActive ? 'с' : undefined;
+  let vesselPhaseLabel = isIntroSpeaking
+    ? 'ПІДГОТОВКА'
+    : isActive && currentPhaseConfig
+    ? currentPhaseConfig.label.toUpperCase()
+    : pattern.name.toUpperCase();
+  let vesselInstruction = isIntroSpeaking
+    ? 'Слухайте інструкцію...'
+    : isActive && currentPhaseConfig
+    ? currentPhaseConfig.instruction
+    : 'Торкніться для початку';
+
+  if (isInteractiveMode) {
+    if (interactivePhase === 'inhale') {
+      vesselPrimaryText = `${interactiveSecondsLeft}`;
+      vesselSecondaryText = 'с';
+      vesselPhaseLabel = 'ВДИХ';
+      vesselInstruction = 'Утримуйте... Наповнюйте легені';
+    } else if (interactivePhase === 'holdIn') {
+      vesselPrimaryText = interactiveSecondsLeft > 0 ? `${interactiveSecondsLeft}` : '•';
+      vesselSecondaryText = interactiveSecondsLeft > 0 ? 'с' : undefined;
+      vesselPhaseLabel = 'ЗАТРИМКА';
+      vesselInstruction =
+        interactiveSecondsLeft > 0 ? 'Затримайте...' : 'Відпустіть для видиху';
+    } else if (interactivePhase === 'exhale') {
+      vesselPrimaryText = `${interactiveSecondsLeft}`;
+      vesselSecondaryText = 'с';
+      vesselPhaseLabel = 'ВИДИХ';
+      vesselInstruction = 'Плавно видихайте...';
+    } else if (interactivePhase === 'holdOut') {
+      vesselPrimaryText = `${interactiveSecondsLeft}`;
+      vesselSecondaryText = 'с';
+      vesselPhaseLabel = 'СПОКІЙ';
+      vesselInstruction = 'Спокій... Наступний вдих — затисніть';
+    } else {
+      vesselPrimaryText = pattern.ratio;
+      vesselSecondaryText = undefined;
+      vesselPhaseLabel = 'ЗАТИСНИ ДЛЯ ВДИХУ';
+      vesselInstruction =
+        interactiveReleasedEarly || interactiveHasCompletedCycle
+          ? 'Затисніть знову для вдиху'
+          : 'Затисніть і утримуйте для вдиху';
+    }
+  }
+
+  const displayedCycles = isInteractiveMode ? interactiveCycleCount : cycleCount;
 
   return (
     <View style={styles.container}>
@@ -121,37 +205,89 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
         </View>
       </View>
 
+      {/* 1b. Interactive Hold-to-Inhale Toggle (only for Box Breathing & 4-7-8) */}
+      {supportsInteractive && (
+        <View style={styles.modeToggleWrap}>
+          <View
+            style={[
+              styles.modeToggleBar,
+              Platform.OS === 'web'
+                ? ({
+                    backdropFilter: 'blur(18px)',
+                    WebkitBackdropFilter: 'blur(18px)',
+                  } as any)
+                : null,
+            ]}
+          >
+            <TouchableOpacity
+              activeOpacity={0.78}
+              onPress={() => {
+                if (interactionMode !== 'auto') {
+                  safeHaptic.selection(true);
+                  onChangeInteractionMode('auto');
+                }
+              }}
+              style={[
+                styles.modePill,
+                interactionMode === 'auto' && styles.modePillActive,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.modePillText,
+                  interactionMode === 'auto' && styles.modePillTextActive,
+                ]}
+              >
+                Авто
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              activeOpacity={0.78}
+              onPress={() => {
+                if (interactionMode !== 'interactive') {
+                  safeHaptic.selection(true);
+                  onChangeInteractionMode('interactive');
+                }
+              }}
+              style={[
+                styles.modePill,
+                interactionMode === 'interactive' && styles.modePillActive,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.modePillText,
+                  interactionMode === 'interactive' && styles.modePillTextActive,
+                ]}
+              >
+                Інтерактив: затисни для вдиху
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
+
       {/* 2. Luxury Frosted Glass Breathing Vessel */}
       <VesselStage
-        liquidLevel={liquidLevel}
-        glowOpacity={glowOpacity}
+        liquidLevel={isInteractiveMode ? interactiveLiquidLevel : liquidLevel}
+        glowOpacity={isInteractiveMode ? interactiveGlowOpacity : glowOpacity}
         accentColor={accent}
         accentGlow={accentGlow}
         isRetention={isHoldEmpty}
-        isSpeaking={isIntroSpeaking}
-        primaryText={
-          isIntroSpeaking
-            ? ''
-            : isActive && currentPhaseConfig
-            ? `${phaseSecondsLeft}`
-            : pattern.ratio
-        }
-        secondaryText={!isIntroSpeaking && isActive ? 'с' : undefined}
-        phaseLabel={
-          isIntroSpeaking
-            ? 'ПІДГОТОВКА'
-            : isActive && currentPhaseConfig
-            ? currentPhaseConfig.label.toUpperCase()
-            : pattern.name.toUpperCase()
-        }
-        instructionText={
-          isIntroSpeaking
-            ? 'Слухайте інструкцію...'
-            : isActive && currentPhaseConfig
-            ? currentPhaseConfig.instruction
-            : 'Торкніться для початку'
-        }
+        isSpeaking={!isInteractiveMode && isIntroSpeaking}
+        primaryText={vesselPrimaryText}
+        secondaryText={vesselSecondaryText}
+        phaseLabel={vesselPhaseLabel}
+        instructionText={vesselInstruction}
         liquidColors={vesselLiquidColors}
+        interactiveHoldEnabled={isInteractiveMode}
+        isHoldingVessel={
+          isInteractiveMode &&
+          (interactivePhase === 'inhale' || interactivePhase === 'holdIn')
+        }
+        onHoldStart={onInteractiveHoldStart}
+        onHoldEnd={onInteractiveHoldEnd}
       />
 
       {/* 3. Luxury Controls Row */}
@@ -160,7 +296,11 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
           activeOpacity={0.7}
           onPress={() => {
             safeHaptic.selection(true);
-            onReset();
+            if (isInteractiveMode) {
+              onInteractiveReset();
+            } else {
+              onReset();
+            }
           }}
           style={styles.actionButton}
           accessibilityLabel="Скинути таймер"
@@ -172,69 +312,81 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
           />
         </TouchableOpacity>
 
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={() => {
-            safeHaptic.selection(true);
-            onTogglePlayPause();
-          }}
-          style={[
-            styles.playButton,
-            Platform.OS === 'web'
-              ? ({
-                  boxShadow:
-                    '0 0 34px rgba(136, 192, 208, 0.32), 0 0 16px rgba(163, 213, 228, 0.20)',
-                  backdropFilter: 'blur(20px)',
-                  WebkitBackdropFilter: 'blur(20px)',
-                } as any)
-              : null,
-          ]}
-          accessibilityLabel={isRunningOrSpeaking ? 'Пауза' : 'Почати дихання'}
-        >
-          <LinearGradient
-            colors={[
-              'rgba(163, 213, 228, 0.20)',
-              'rgba(29, 48, 68, 0.56)',
-              'rgba(136, 192, 208, 0.14)',
+        {isInteractiveMode ? (
+          <View style={styles.interactiveHintPill}>
+            <Text style={styles.interactiveHintText}>
+              {interactivePhase === 'inhale' || interactivePhase === 'holdIn'
+                ? 'Утримуйте сосуд...'
+                : interactivePhase === 'exhale'
+                ? 'Плавно видихніть'
+                : 'Затисніть сосуд'}
+            </Text>
+          </View>
+        ) : (
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => {
+              safeHaptic.selection(true);
+              onTogglePlayPause();
+            }}
+            style={[
+              styles.playButton,
+              Platform.OS === 'web'
+                ? ({
+                    boxShadow:
+                      '0 0 34px rgba(136, 192, 208, 0.32), 0 0 16px rgba(163, 213, 228, 0.20)',
+                    backdropFilter: 'blur(20px)',
+                    WebkitBackdropFilter: 'blur(20px)',
+                  } as any)
+                : null,
             ]}
-            start={{ x: 0.2, y: 0 }}
-            end={{ x: 0.8, y: 1 }}
-            style={StyleSheet.absoluteFill}
-          />
+            accessibilityLabel={isRunningOrSpeaking ? 'Пауза' : 'Почати дихання'}
+          >
+            <LinearGradient
+              colors={[
+                'rgba(163, 213, 228, 0.20)',
+                'rgba(29, 48, 68, 0.56)',
+                'rgba(136, 192, 208, 0.14)',
+              ]}
+              start={{ x: 0.2, y: 0 }}
+              end={{ x: 0.8, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
 
-          <Svg width={28} height={28} viewBox="0 0 28 28">
-            {isRunningOrSpeaking ? (
-              <>
-                <Line
-                  x1="10"
-                  y1="6.5"
-                  x2="10"
-                  y2="21.5"
+            <Svg width={28} height={28} viewBox="0 0 28 28">
+              {isRunningOrSpeaking ? (
+                <>
+                  <Line
+                    x1="10"
+                    y1="6.5"
+                    x2="10"
+                    y2="21.5"
+                    stroke="#ECEFF4"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  />
+                  <Line
+                    x1="18"
+                    y1="6.5"
+                    x2="18"
+                    y2="21.5"
+                    stroke="#ECEFF4"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  />
+                </>
+              ) : (
+                <Polygon
+                  points="9.5,6 22,14 9.5,22"
+                  fill="rgba(236, 239, 244, 0.14)"
                   stroke="#ECEFF4"
-                  strokeWidth="2"
-                  strokeLinecap="round"
+                  strokeWidth="1.8"
+                  strokeLinejoin="round"
                 />
-                <Line
-                  x1="18"
-                  y1="6.5"
-                  x2="18"
-                  y2="21.5"
-                  stroke="#ECEFF4"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                />
-              </>
-            ) : (
-              <Polygon
-                points="9.5,6 22,14 9.5,22"
-                fill="rgba(236, 239, 244, 0.14)"
-                stroke="#ECEFF4"
-                strokeWidth="1.8"
-                strokeLinejoin="round"
-              />
-            )}
-          </Svg>
-        </TouchableOpacity>
+              )}
+            </Svg>
+          </TouchableOpacity>
+        )}
 
         <TouchableOpacity
           activeOpacity={0.7}
@@ -306,13 +458,13 @@ export const BreathingStage: React.FC<BreathingStageProps> = ({
             {pattern.description}
           </Text>
 
-          {isActive && (
+          {(isActive || displayedCycles > 0) && (
             <View style={styles.cycleChip}>
               <SparklesIcon size={12} strokeWidth={2} color={accent} />
               <Text style={styles.cycleText}>
                 Завершено циклів:{' '}
                 <Text style={{ color: NATURE_THEME.colors.champagneGold, fontWeight: '700' }}>
-                  {cycleCount}
+                  {displayedCycles}
                 </Text>
               </Text>
             </View>
@@ -372,11 +524,66 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontWeight: '700',
   },
+  modeToggleWrap: {
+    width: '100%',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    zIndex: 20,
+  },
+  modeToggleBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    padding: 3,
+    borderRadius: NATURE_THEME.radius.pill,
+    backgroundColor: NATURE_THEME.colors.surface,
+    borderWidth: 1,
+    borderColor: NATURE_THEME.colors.borderSubtle,
+  },
+  modePill: {
+    minHeight: 32,
+    justifyContent: 'center',
+    paddingHorizontal: 11,
+    paddingVertical: 4,
+    borderRadius: NATURE_THEME.radius.pill,
+  },
+  modePillActive: {
+    backgroundColor: 'rgba(136, 192, 208, 0.18)',
+    borderWidth: 1,
+    borderColor: 'rgba(136, 192, 208, 0.42)',
+  },
+  modePillText: {
+    fontSize: 11,
+    fontWeight: '500',
+    color: NATURE_THEME.colors.textMuted,
+  },
+  modePillTextActive: {
+    color: '#ECEFF4',
+    fontWeight: '700',
+  },
+  interactiveHintPill: {
+    minWidth: 158,
+    minHeight: 46,
+    paddingHorizontal: 18,
+    borderRadius: NATURE_THEME.radius.pill,
+    backgroundColor: 'rgba(136, 192, 208, 0.10)',
+    borderWidth: 1,
+    borderColor: 'rgba(136, 192, 208, 0.28)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  interactiveHintText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#A3D5E4',
+    letterSpacing: 0.2,
+  },
   controlsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     width: '100%',
+    minHeight: 72,
     paddingHorizontal: 24,
     gap: 24,
     zIndex: 20,

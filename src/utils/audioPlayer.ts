@@ -40,6 +40,11 @@ class LocalAudioPlayer {
   private isVoiceSpeakingLock = false;
   private ambientBaseVolume = AMBIENT_NORMAL_VOLUME;
   private activeChimeNodes: { osc: OscillatorNode; gain: GainNode }[] = [];
+  private activeProceduralBreath: {
+    source: AudioBufferSourceNode;
+    gain: GainNode;
+    cleanupTimer: ReturnType<typeof setTimeout>;
+  } | null = null;
 
   constructor() {
     voiceGuide.setSpeakingListener((speaking, duckDurationMs) => {
@@ -264,6 +269,116 @@ class LocalAudioPlayer {
   public stopActiveBreath(): void {
     this.stopElement(this.inhaleEl);
     this.stopElement(this.exhaleEl);
+    this.stopProceduralBreath(80);
+  }
+
+  /**
+   * Fade out and stop any active procedural inhale/exhale oscillator/noise node cleanly
+   */
+  public stopProceduralBreath(fadeMs: number = 100): void {
+    const active = this.activeProceduralBreath;
+    if (!active) return;
+    this.activeProceduralBreath = null;
+    clearTimeout(active.cleanupTimer);
+
+    const ctx = this.ctx;
+    if (ctx) {
+      try {
+        const now = ctx.currentTime;
+        const tc = Math.max(0.015, fadeMs / 3000);
+        active.gain.gain.cancelScheduledValues(now);
+        active.gain.gain.setTargetAtTime(0.0001, now, tc);
+        active.source.stop(now + fadeMs / 1000 + 0.04);
+        return;
+      } catch {}
+    }
+
+    try {
+      active.source.stop();
+      active.source.disconnect();
+      active.gain.disconnect();
+    } catch {}
+  }
+
+  /**
+   * Synthesize smooth rising inhale / descending exhale air-flow sweep matching exact phase duration.
+   * Resumes suspended AudioContext immediately on user touch and avoids stuck loops.
+   */
+  public playProceduralBreath(
+    direction: 'inhale' | 'exhale',
+    durationSeconds: number
+  ): void {
+    if (!this.enabled || Platform.OS !== 'web') return;
+    this.stopProceduralBreath(50);
+
+    try {
+      const ctx = this.getAudioContext();
+      if (!ctx) return;
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+
+      const dur = Math.max(0.5, durationSeconds);
+      const sampleRate = ctx.sampleRate || 44100;
+      const frameCount = Math.floor(sampleRate * dur);
+      const buffer = ctx.createBuffer(1, frameCount, sampleRate);
+      const data = buffer.getChannelData(0);
+
+      // Gentle pink/brown filtered noise curve
+      let lastOut = 0;
+      for (let i = 0; i < frameCount; i++) {
+        const white = Math.random() * 2 - 1;
+        lastOut = (lastOut + 0.03 * white) / 1.03;
+        data[i] = lastOut * 3.2;
+      }
+
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.Q.setValueAtTime(1.5, ctx.currentTime);
+
+      const gain = ctx.createGain();
+      const now = ctx.currentTime;
+      const peakGain = this.getIsVoiceSpeaking() ? 0.05 : 0.16;
+
+      if (direction === 'inhale') {
+        filter.frequency.setValueAtTime(180, now);
+        filter.frequency.exponentialRampToValueAtTime(540, now + dur);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(peakGain * 0.72, now + Math.min(0.45, dur * 0.2));
+        gain.gain.linearRampToValueAtTime(peakGain, now + dur * 0.88);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      } else {
+        filter.frequency.setValueAtTime(440, now);
+        filter.frequency.exponentialRampToValueAtTime(135, now + dur);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(peakGain * 0.88, now + Math.min(0.28, dur * 0.15));
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+      }
+
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+
+      const cleanupTimer = setTimeout(() => {
+        if (this.activeProceduralBreath?.source === source) {
+          this.activeProceduralBreath = null;
+        }
+        try {
+          source.disconnect();
+          filter.disconnect();
+          gain.disconnect();
+        } catch {}
+      }, dur * 1000 + 120);
+
+      this.activeProceduralBreath = { source, gain, cleanupTimer };
+      source.start(now);
+      source.stop(now + dur + 0.04);
+    } catch {}
   }
 
   /**
